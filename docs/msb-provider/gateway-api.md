@@ -44,9 +44,9 @@ Behavior that depends on the gateway backend (`microsandbox` or `boxlite`). The 
 
 ### `GET /healthz` (no auth)
 
-`200` `{ "status": "ok", "gateway_version": string, "backend": "microsandbox" | "boxlite" | "fake", "backend_version": string, "microsandbox_version": string }`
+`200` `{ "status": "ok", "gateway_version": string, "backend": "microsandbox" | "boxlite" | "fake", "backend_version": string }`
 
-`microsandbox_version` repeats `backend_version` for older readers; a client must treat a missing `backend` as unknown.
+A client must treat a missing `backend` as unknown.
 
 ## Sandboxes
 

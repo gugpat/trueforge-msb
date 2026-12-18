@@ -305,7 +305,7 @@ systemctl restart "$UNIT"
 
 echo "10/10 Health check"
 for _ in $(seq 1 30); do
-  if curl -fsS --cacert "${CERT_DIR}/ca.crt" --resolve "${URL_HOST}:${URL_PORT}:127.0.0.1" "${PUBLIC_URL}/healthz"; then
+  if curl -fs --cacert "${CERT_DIR}/ca.crt" --resolve "${URL_HOST}:${URL_PORT}:127.0.0.1" "${PUBLIC_URL}/healthz"; then
     echo
     MAIN_PID="$(systemctl show -p MainPID --value "$UNIT")"
     [ "$(nsenter -t "$MAIN_PID" -m grep '^nameserver' /etc/resolv.conf)" = "nameserver 127.0.0.1" ] \
@@ -315,4 +315,5 @@ for _ in $(seq 1 30); do
   fi
   sleep 1
 done
+curl -fsS --cacert "${CERT_DIR}/ca.crt" --resolve "${URL_HOST}:${URL_PORT}:127.0.0.1" "${PUBLIC_URL}/healthz" || true
 fail "healthz is not reachable; check 'journalctl -u ${UNIT}'."

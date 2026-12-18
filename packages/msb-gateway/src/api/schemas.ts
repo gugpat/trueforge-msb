@@ -135,8 +135,6 @@ export const HealthSchema = z.object({
   gateway_version: z.string(),
   backend: z.enum(['microsandbox', 'boxlite', 'fake']),
   backend_version: z.string(),
-  // Same value as `backend_version`; kept so existing readers of the old field keep working.
-  microsandbox_version: z.string(),
 });
 export type Health = z.infer<typeof HealthSchema>;
 

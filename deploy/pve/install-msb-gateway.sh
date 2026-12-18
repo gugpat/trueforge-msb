@@ -177,11 +177,12 @@ systemctl restart msb-gateway.service
 
 echo "6/6 Health check"
 for _ in $(seq 1 30); do
-  if curl -fsS --cacert "${CERT_DIR}/ca.crt" --resolve "${URL_HOST}:${URL_PORT}:127.0.0.1" "${PUBLIC_URL}/healthz"; then
+  if curl -fs --cacert "${CERT_DIR}/ca.crt" --resolve "${URL_HOST}:${URL_PORT}:127.0.0.1" "${PUBLIC_URL}/healthz"; then
     echo
     echo "Done."
     exit 0
   fi
   sleep 1
 done
+curl -fsS --cacert "${CERT_DIR}/ca.crt" --resolve "${URL_HOST}:${URL_PORT}:127.0.0.1" "${PUBLIC_URL}/healthz" || true
 fail "healthz is not reachable; check 'journalctl -u msb-gateway'."

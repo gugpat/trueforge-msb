@@ -101,7 +101,6 @@ export function createApp(deps: AppDeps): Hono {
       gateway_version: packageJson.version,
       backend: deps.config.backend,
       backend_version: backendVersion,
-      microsandbox_version: backendVersion,
     };
     return c.json(body);
   });

@@ -52,8 +52,8 @@ done
 
 IMG_BASE="https://cloud-images.ubuntu.com/noble/current"
 IMG="noble-server-cloudimg-amd64.img"
-WORK="/root/msb-host-${VMID}"
-SNIPPET="msb-host-${VMID}-vendor.yaml"
+WORK="/root/${NAME}-${VMID}"
+SNIPPET="${NAME}-${VMID}-vendor.yaml"
 
 # Preconditions (read-only)
 if pvesh get /cluster/resources --type vm --output-format json | grep -q "\"vmid\":${VMID}[,}]"; then
@@ -109,4 +109,4 @@ qm guest cmd "$VMID" network-get-interfaces \
   | grep -o '"ip-address" *: *"[0-9.]*"' | grep -v '127.0.0.1' || echo "No IP from the guest agent."
 echo "VM host key (to compare on first SSH):"
 qm guest exec "$VMID" -- ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub || true
-echo "Done. Next, inside the VM: deploy/pve/msb-host-setup.sh"
+echo "Done. Next, inside the VM: deploy/pve/msb-host-setup.sh (microsandbox) or deploy/pve/boxlite-host-setup.sh (BoxLite)"

@@ -11,7 +11,6 @@ describe('app', () => {
       gateway_version: expect.any(String),
       backend: expect.any(String),
       backend_version: 'fake',
-      microsandbox_version: 'fake',
     });
   });
 

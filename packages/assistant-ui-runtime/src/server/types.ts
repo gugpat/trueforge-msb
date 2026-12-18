@@ -1010,6 +1010,8 @@ export interface SandboxProviderTestResult {
   reachable: boolean;
   authOk: boolean;
   errorCode?: 'unreachable' | 'key_rejected' | 'permission_denied' | 'invalid_tenant';
+  /** Engine behind the endpoint; present only on success when the endpoint reports it (e.g. a microsandbox gateway). */
+  backend?: { name: string; version: string };
 }
 
 export interface SandboxCatalogServer<

@@ -214,11 +214,21 @@ export const SandboxProviderTestErrorCodeSchema = z
   .describe('Why the connection test failed.')
   .openapi('SandboxProviderTestErrorCode');
 
+const SandboxProviderTestBackendSchema = z
+  .object({
+    name: z.string().describe('Backend engine, e.g. microsandbox or boxlite.'),
+    version: z.string().describe('Version the backend reports.'),
+  })
+  .strict()
+  .describe('Engine behind the provider endpoint; present only on success when the endpoint reports it.')
+  .openapi('SandboxProviderTestBackend');
+
 export const SandboxProviderTestResultSchema = z
   .object({
     reachable: z.boolean().describe('The provider answered.'),
     auth_ok: z.boolean().describe('The API key was accepted.'),
     error_code: SandboxProviderTestErrorCodeSchema.optional(),
+    backend: SandboxProviderTestBackendSchema.optional(),
   })
   .strict()
   .openapi('SandboxProviderTestResult');

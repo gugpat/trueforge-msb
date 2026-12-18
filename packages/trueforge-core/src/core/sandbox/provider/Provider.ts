@@ -103,6 +103,12 @@ export interface SandboxDeleteSecretParams {
   secretId: string;
 }
 
+/** Engine behind a provider endpoint, as the endpoint reports it (e.g. a gateway fronting microsandbox or BoxLite). */
+export interface SandboxBackendInfo {
+  name: string;
+  version: string;
+}
+
 /**
  * Sandbox backend. `TEnvironment` is provider-specific create/build input
  * (`DaytonaSandboxEnvironment` for Daytona; `undefined` when the provider has none).
@@ -122,8 +128,9 @@ export interface SandboxProvider<TEnvironment = undefined> {
   readonly defaultExecTimeoutSeconds: number;
   /**
    * Optional credential/access probe. Providers that need none may omit or resolve immediately.
+   * Resolves to the reported backend, or null when the provider does not report one.
    */
-  validateAccess?(): Promise<void>;
+  validateAccess?(): Promise<SandboxBackendInfo | null>;
   /** Fresh sandbox; optional environment pins snapshot + create params. */
   createSandbox(environment?: TEnvironment): Promise<{ sandboxId: string }>;
   /** Env snapshot/image build. Only providers that have environments implement these. */

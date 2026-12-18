@@ -101,8 +101,8 @@ export class TFYSandboxProvider implements SandboxProvider {
     this.logger = options.logger.child({ module: 'TFYSandboxProvider' });
   }
 
-  validateAccess(): Promise<void> {
-    return Promise.resolve();
+  validateAccess(): Promise<null> {
+    return Promise.resolve(null);
   }
 
   createSandbox(): Promise<{ sandboxId: string }> {

@@ -242,7 +242,14 @@ describe("SandboxProvidersClient", () => {
                 type: "daytona",
             },
         };
-        const rawResponseBody = { data: { auth_ok: true, error_code: "unreachable", reachable: true } };
+        const rawResponseBody = {
+            data: {
+                auth_ok: true,
+                backend: { name: "name", version: "version" },
+                error_code: "unreachable",
+                reachable: true,
+            },
+        };
 
         server
             .mockEndpoint()
@@ -268,6 +275,10 @@ describe("SandboxProvidersClient", () => {
         expect(response).toEqual({
             data: {
                 authOk: true,
+                backend: {
+                    name: "name",
+                    version: "version",
+                },
                 errorCode: "unreachable",
                 reachable: true,
             },

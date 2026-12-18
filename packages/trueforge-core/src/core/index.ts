@@ -310,6 +310,7 @@ export type {
   ExecErrorResult,
   ExecResult,
   ExecSuccessResult,
+  SandboxBackendInfo,
   SandboxBuild,
   SandboxBuildMetadata,
   SandboxBuildStatus,

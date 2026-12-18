@@ -5287,6 +5287,25 @@
         ],
         "type": "object"
       },
+      "SandboxProviderTestBackend": {
+        "additionalProperties": false,
+        "description": "Engine behind the provider endpoint; present only on success when the endpoint reports it.",
+        "properties": {
+          "name": {
+            "description": "Backend engine, e.g. microsandbox or boxlite.",
+            "type": "string"
+          },
+          "version": {
+            "description": "Version the backend reports.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
       "SandboxProviderTestErrorCode": {
         "description": "Why the connection test failed.",
         "enum": [
@@ -5303,6 +5322,9 @@
           "auth_ok": {
             "description": "The API key was accepted.",
             "type": "boolean"
+          },
+          "backend": {
+            "$ref": "#/components/schemas/SandboxProviderTestBackend"
           },
           "error_code": {
             "$ref": "#/components/schemas/SandboxProviderTestErrorCode"

@@ -5,6 +5,7 @@ import typing
 import pydantic
 from ..core.pydantic_utilities import IS_PYDANTIC_V2
 from ..core.unchecked_base_model import UncheckedBaseModel
+from .sandbox_provider_test_backend import SandboxProviderTestBackend
 from .sandbox_provider_test_error_code import SandboxProviderTestErrorCode
 
 
@@ -14,6 +15,7 @@ class SandboxProviderTestResult(UncheckedBaseModel):
     The API key was accepted.
     """
 
+    backend: typing.Optional[SandboxProviderTestBackend] = None
     error_code: typing.Optional[SandboxProviderTestErrorCode] = None
     reachable: bool = pydantic.Field()
     """

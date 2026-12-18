@@ -249,6 +249,7 @@ export * from "./SandboxEnvironmentVersionStatus.js";
 export * from "./SandboxProviderLastSwitch.js";
 export * from "./SandboxProviderManifest.js";
 export * from "./SandboxProviderSwitchFailure.js";
+export * from "./SandboxProviderTestBackend.js";
 export * from "./SandboxProviderTestErrorCode.js";
 export * from "./SandboxProviderTestResult.js";
 export * from "./Schedule.js";

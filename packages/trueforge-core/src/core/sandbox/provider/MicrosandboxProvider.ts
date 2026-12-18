@@ -19,6 +19,7 @@ import { absolutizeRelativeExecEnv } from './execEnv';
 import {
   SANDBOX_BUILD_NOT_STARTED_REASON,
   type ExecResult,
+  type SandboxBackendInfo,
   type SandboxBuild,
   type SandboxCreateSecretParams,
   type SandboxDeleteSecretParams,
@@ -56,6 +57,11 @@ const BuildResponseSchema = z.object({
 });
 const ExecResponseSchema = z.object({ exit_code: z.number(), output: z.string(), timed_out: z.boolean() });
 const NatsTokenResponseSchema = z.object({ url: z.string() });
+// The health route is unauthenticated on an operator-supplied URL, so only short identifiers are taken over.
+const GatewayHealthBackendSchema = z.object({
+  backend: z.string().min(1).max(64),
+  backend_version: z.string().min(1).max(64),
+});
 
 /** Gateway rejection outside the file/sandbox-gone cases that have their own sandbox error types. */
 export class MicrosandboxGatewayError extends Error {
@@ -193,8 +199,11 @@ export class MicrosandboxSandboxProvider implements SandboxProvider<DaytonaSandb
     return path.startsWith('/') ? path : join(LAYOUT_ROOT, path);
   }
 
-  /** Access probe: gateway reachable, then the bearer is accepted (an unknown sandbox id answers 404). */
-  async validateAccess(): Promise<void> {
+  /**
+   * Access probe: gateway reachable, then the bearer is accepted (an unknown sandbox id answers 404).
+   * Older gateways report no backend on /healthz, so an unparseable health body only means "unknown".
+   */
+  async validateAccess(): Promise<SandboxBackendInfo | null> {
     // A tenant the gateway rejects would otherwise surface as a 4xx that reads like a bad key or a network fault.
     if (!GATEWAY_TENANT_PATTERN.test(this.tenantName)) {
       throw new MicrosandboxGatewayError(400, MICROSANDBOX_INVALID_TENANT_CODE, {
@@ -213,6 +222,8 @@ export class MicrosandboxSandboxProvider implements SandboxProvider<DaytonaSandb
     if (!health.ok) {
       throw new MicrosandboxGatewayError(health.status, 'unhealthy', { message: undefined, cause: undefined });
     }
+    const reported = GatewayHealthBackendSchema.safeParse(await health.json().catch(() => null));
+    const backend = reported.success ? { name: reported.data.backend, version: reported.data.backend_version } : null;
     const probe = await this.request({
       json: undefined,
       bytes: undefined,
@@ -221,12 +232,10 @@ export class MicrosandboxSandboxProvider implements SandboxProvider<DaytonaSandb
       path: `/v1/sandboxes/${this.tenantName}.${PROBE_SANDBOX_UUID}`,
       timeoutMs: VALIDATE_ACCESS_TIMEOUT_MS,
     });
-    if (probe.status === HTTP_NOT_FOUND) {
-      return;
-    }
-    if (!probe.ok) {
+    if (probe.status !== HTTP_NOT_FOUND && !probe.ok) {
       throw await this.toGatewayError(probe);
     }
+    return backend;
   }
 
   async createSandbox(environment?: DaytonaSandboxEnvironment): Promise<{ sandboxId: string }> {

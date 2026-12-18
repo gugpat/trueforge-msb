@@ -69,15 +69,15 @@ describe('gateway URL guard (microsandbox)', () => {
 
   it('allows a private gateway the operator allowlisted', async () => {
     configureOutboundUrlGuard({ allowedHosts: ['10.0.0.5'], blockedHosts: [] });
-    const validateAccess = jest.spyOn(MicrosandboxSandboxProvider.prototype, 'validateAccess').mockResolvedValue();
+    const validateAccess = jest.spyOn(MicrosandboxSandboxProvider.prototype, 'validateAccess').mockResolvedValue(null);
     await validate('https://10.0.0.5');
     expect(validateAccess).toHaveBeenCalledTimes(1);
   });
 
   it('allows a private gateway on a standalone server, unless the operator forbids it', async () => {
     jest.mocked(getTrueForgeAuthMode).mockReturnValue(TrueForgeAuthMode.Standalone);
-    jest.spyOn(MicrosandboxSandboxProvider.prototype, 'validateAccess').mockResolvedValue();
-    await expect(validate('http://localhost:4444')).resolves.toBeUndefined();
+    jest.spyOn(MicrosandboxSandboxProvider.prototype, 'validateAccess').mockResolvedValue(null);
+    await expect(validate('http://localhost:4444')).resolves.toBeNull();
 
     jest.replaceProperty(configuration, 'SANDBOX_GATEWAY_ALLOW_PRIVATE_NETWORK', false);
     await expect(validate('http://localhost:4444')).rejects.toBeInstanceOf(OutboundUrlBlockedError);
@@ -85,8 +85,8 @@ describe('gateway URL guard (microsandbox)', () => {
 
   it('allows a private gateway on a shared server when the operator opts in', async () => {
     jest.replaceProperty(configuration, 'SANDBOX_GATEWAY_ALLOW_PRIVATE_NETWORK', true);
-    jest.spyOn(MicrosandboxSandboxProvider.prototype, 'validateAccess').mockResolvedValue();
-    await expect(validate('https://10.0.0.5')).resolves.toBeUndefined();
+    jest.spyOn(MicrosandboxSandboxProvider.prototype, 'validateAccess').mockResolvedValue(null);
+    await expect(validate('https://10.0.0.5')).resolves.toBeNull();
   });
 });
 
@@ -130,11 +130,22 @@ describe('validateSandboxProviderAccess (microsandbox)', () => {
 describe('testSandboxProviderAccess (microsandbox)', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('reports a working gateway as reachable with an accepted key', async () => {
-    jest.spyOn(MicrosandboxSandboxProvider.prototype, 'validateAccess').mockResolvedValue(undefined);
+  it('reports a working gateway with an unknown backend as reachable with an accepted key and no backend', async () => {
+    jest.spyOn(MicrosandboxSandboxProvider.prototype, 'validateAccess').mockResolvedValue(null);
     await expect(testSandboxProviderAccess({ manifest, tenant_id: 't', logger })).resolves.toEqual({
       reachable: true,
       auth_ok: true,
+    });
+  });
+
+  it('reports the backend the gateway names', async () => {
+    jest
+      .spyOn(MicrosandboxSandboxProvider.prototype, 'validateAccess')
+      .mockResolvedValue({ name: 'boxlite', version: '0.16.4' });
+    await expect(testSandboxProviderAccess({ manifest, tenant_id: 't', logger })).resolves.toEqual({
+      reachable: true,
+      auth_ok: true,
+      backend: { name: 'boxlite', version: '0.16.4' },
     });
   });
 

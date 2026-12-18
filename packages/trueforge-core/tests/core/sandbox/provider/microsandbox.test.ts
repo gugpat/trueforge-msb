@@ -516,13 +516,42 @@ describe('MicrosandboxSandboxProvider', () => {
   });
 
   describe('validateAccess', () => {
-    it('treats 404 as access ok', async () => {
+    it('treats 404 as access ok and reports an unknown backend for an older gateway', async () => {
       const fetchMock = mockFetch(json(200, { status: 'ok' }), gatewayError(404, 'not_found'));
 
-      await expect(makeProvider().validateAccess()).resolves.toBeUndefined();
+      await expect(makeProvider().validateAccess()).resolves.toBeNull();
       expect(callAt(fetchMock, 0).url).toBe(`${GATEWAY_URL}/healthz`);
       expect(callAt(fetchMock, 1).url).toBe(`${GATEWAY_URL}/v1/sandboxes/acme.00000000-0000-0000-0000-000000000000`);
       expect(callAt(fetchMock, 1).init.headers).toMatchObject({ Authorization: `Bearer ${API_KEY}` });
+    });
+
+    it('reports the backend named by /healthz', async () => {
+      mockFetch(
+        json(200, { status: 'ok', gateway_version: '0.1.0', backend: 'boxlite', backend_version: '0.16.4' }),
+        gatewayError(404, 'not_found'),
+      );
+
+      await expect(makeProvider().validateAccess()).resolves.toEqual({ name: 'boxlite', version: '0.16.4' });
+    });
+
+    it('reports the backend when the authenticated probe answers 200', async () => {
+      mockFetch(
+        json(200, { status: 'ok', backend: 'microsandbox', backend_version: '0.8.5' }),
+        json(200, { sandbox_id: 'acme.x' }),
+      );
+
+      await expect(makeProvider().validateAccess()).resolves.toEqual({ name: 'microsandbox', version: '0.8.5' });
+    });
+
+    it.each([
+      ['a backend without a version', json(200, { status: 'ok', backend: 'boxlite' })],
+      ['an empty backend name', json(200, { status: 'ok', backend: '', backend_version: '1' })],
+      ['an oversized version', json(200, { status: 'ok', backend: 'boxlite', backend_version: 'x'.repeat(65) })],
+      ['a non-JSON body', new Response('ok', { status: 200 })],
+    ])('treats %s as an unknown backend without failing', async (_case, health) => {
+      mockFetch(health, gatewayError(404, 'not_found'));
+
+      await expect(makeProvider().validateAccess()).resolves.toBeNull();
     });
 
     it('rejects a tenant name the gateway would refuse without calling it', async () => {

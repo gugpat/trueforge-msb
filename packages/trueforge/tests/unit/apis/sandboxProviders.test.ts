@@ -31,7 +31,7 @@ jest.mock('../../../src/sandbox/providerUtils', () => {
   );
   return {
     ...actual,
-    validateSandboxProviderAccess: jest.fn(async () => undefined),
+    validateSandboxProviderAccess: jest.fn(async () => null),
     testSandboxProviderAccess: jest.fn(async () => ({ reachable: true, auth_ok: true })),
   };
 });
@@ -274,6 +274,20 @@ describe('sandboxProviders router', () => {
       expect(JSON.parse(text)).toEqual({ data: { reachable: true, auth_ok: false, error_code: 'key_rejected' } });
       expect(text).not.toContain(microsandboxBody.auth.api_key);
       expect(await store.getSandboxProvider('default')).toBeUndefined();
+    });
+
+    it('answers with the backend the gateway reports', async () => {
+      const { settingsRouter: router } = await createRouters();
+      jest.mocked(testSandboxProviderAccess).mockResolvedValueOnce({
+        reachable: true,
+        auth_ok: true,
+        backend: { name: 'microsandbox', version: '0.8.5' },
+      });
+      const response = await router.request('/test', testInit(microsandboxBody));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        data: { reachable: true, auth_ok: true, backend: { name: 'microsandbox', version: '0.8.5' } },
+      });
     });
 
     it('tests with the stored key when the incoming key is redacted', async () => {

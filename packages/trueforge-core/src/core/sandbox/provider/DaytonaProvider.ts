@@ -130,8 +130,9 @@ export class DaytonaSandboxProvider implements SandboxProvider<DaytonaSandboxEnv
   }
 
   /** Lightweight authz probe (list one snapshot page) — no snapshot build. */
-  async validateAccess(): Promise<void> {
+  async validateAccess(): Promise<null> {
     await withTimeout(this.daytona.snapshot.list({ page: 1, limit: 1 }), 3_000, 'sandbox credentials check');
+    return null;
   }
 
   private runtimeCreateParams(environment: DaytonaSandboxEnvironment): {

@@ -148,7 +148,9 @@ describe('sandboxProviderCatalog mappers', () => {
 });
 
 describe('createSandboxProviderCatalog', () => {
-  function createClient() {
+  function createClient(
+    testResult: TrueForgeApi.SandboxProviderTestResult = { reachable: true, authOk: false, errorCode: 'key_rejected' },
+  ) {
     const puts: { manifest: TrueForgeApi.SandboxProviderManifest }[] = [];
     const tests: { manifest: TrueForgeApi.SandboxProviderManifest }[] = [];
     const client = {
@@ -194,7 +196,7 @@ describe('createSandboxProviderCatalog', () => {
           },
           test: async (req: { manifest: TrueForgeApi.SandboxProviderManifest }) => {
             tests.push(req);
-            return { data: { reachable: true, authOk: false, errorCode: 'key_rejected' as const } };
+            return { data: testResult };
           },
         },
       },
@@ -277,6 +279,24 @@ describe('createSandboxProviderCatalog', () => {
     assert.deepEqual(result, { reachable: true, authOk: false, errorCode: 'key_rejected' });
     assert.deepEqual(tests[0]?.manifest.auth, { apiKey: '***' });
     assert.deepEqual(puts, []);
+  });
+
+  it('passes the reported backend through on a successful test', async () => {
+    const { client } = createClient({
+      reachable: true,
+      authOk: true,
+      backend: { name: 'boxlite', version: '0.16.4' },
+    });
+    const catalog = createSandboxProviderCatalog(client);
+    const result = await catalog.testSandboxProvider?.({
+      id: 'microsandbox',
+      type: 'microsandbox',
+      gatewayUrl: 'https://msb.example.com',
+      execTimeoutMs: 120000,
+      idleTimeoutMinutes: 30,
+      maxDurationMinutes: 1440,
+    });
+    assert.deepEqual(result, { reachable: true, authOk: true, backend: { name: 'boxlite', version: '0.16.4' } });
   });
 
   it('tests with an entered key instead of the stored one', async () => {

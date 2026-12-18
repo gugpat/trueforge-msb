@@ -11,6 +11,7 @@ import {
   OutboundUrlBlockedError,
   TFYSandboxProvider,
   type DaytonaSandboxEnvironment,
+  type SandboxBackendInfo,
   type SandboxBuild,
 } from '@truefoundry/trueforge-core/core';
 import type { Logger } from 'winston';
@@ -268,7 +269,8 @@ function allowsPrivateSandboxGateway(): boolean {
 }
 
 /**
- * Credential/access probe via the provider's `validateAccess` (no-op when unimplemented).
+ * Credential/access probe via the provider's `validateAccess`; resolves to the backend the provider
+ * reports, or null when it reports none.
  */
 export async function validateSandboxProviderAccess({
   manifest,
@@ -278,12 +280,11 @@ export async function validateSandboxProviderAccess({
   manifest: StoredSandboxProviderManifest;
   tenant_id: string;
   logger: Logger;
-}): Promise<void> {
+}): Promise<SandboxBackendInfo | null> {
   switch (manifest.type) {
     case 'daytona': {
       const provider = toDaytonaSandboxProvider({ manifest, tenant_id, logger });
-      await provider.validateAccess();
-      return;
+      return provider.validateAccess();
     }
     case 'microsandbox': {
       // The key and secret values go to this URL, so a shared server must not let tenants aim it at internal hosts.
@@ -292,7 +293,7 @@ export async function validateSandboxProviderAccess({
       }
       const provider = toMicrosandboxSandboxProvider({ manifest, tenant_id, logger });
       try {
-        await provider.validateAccess();
+        return await provider.validateAccess();
       } catch (error) {
         // Gateway 4xx answers (e.g. 401) surface as-is; 3xx, 5xx and transport failures mean the gateway is unusable.
         if (error instanceof MicrosandboxGatewayError && error.status >= 400 && error.status < 500) {
@@ -300,10 +301,9 @@ export async function validateSandboxProviderAccess({
         }
         throw new SandboxGatewayUnreachableError({ cause: error });
       }
-      return;
     }
     case 'truefoundry':
-      return;
+      return null;
   }
 }
 
@@ -335,8 +335,8 @@ export async function testSandboxProviderAccess({
   logger: Logger;
 }): Promise<SandboxProviderTestResult> {
   try {
-    await validateSandboxProviderAccess({ manifest, tenant_id, logger });
-    return { reachable: true, auth_ok: true };
+    const backend = await validateSandboxProviderAccess({ manifest, tenant_id, logger });
+    return { reachable: true, auth_ok: true, ...(backend === null ? {} : { backend }) };
   } catch (error) {
     // A blocked gateway URL is a configuration problem the caller can fix, not an outage: surface the reason.
     if (error instanceof OutboundUrlBlockedError) {

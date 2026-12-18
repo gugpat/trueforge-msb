@@ -3,6 +3,7 @@
 import type * as TrueForge from "../../api/index.js";
 import * as core from "../../core/index.js";
 import type * as serializers from "../index.js";
+import { SandboxProviderTestBackend } from "./SandboxProviderTestBackend.js";
 import { SandboxProviderTestErrorCode } from "./SandboxProviderTestErrorCode.js";
 
 export const SandboxProviderTestResult: core.serialization.ObjectSchema<
@@ -10,6 +11,7 @@ export const SandboxProviderTestResult: core.serialization.ObjectSchema<
     TrueForge.SandboxProviderTestResult
 > = core.serialization.object({
     authOk: core.serialization.property("auth_ok", core.serialization.boolean()),
+    backend: SandboxProviderTestBackend.optional(),
     errorCode: core.serialization.property("error_code", SandboxProviderTestErrorCode.optional()),
     reachable: core.serialization.boolean(),
 });
@@ -17,6 +19,7 @@ export const SandboxProviderTestResult: core.serialization.ObjectSchema<
 export declare namespace SandboxProviderTestResult {
     export interface Raw {
         auth_ok: boolean;
+        backend?: SandboxProviderTestBackend.Raw | null;
         error_code?: SandboxProviderTestErrorCode.Raw | null;
         reachable: boolean;
     }

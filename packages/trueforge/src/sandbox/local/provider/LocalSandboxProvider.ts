@@ -232,8 +232,8 @@ export class LocalSandboxProvider implements SandboxProvider {
   private srtInitialized = false;
   private readonly logger: Logger;
 
-  validateAccess(): Promise<void> {
-    return Promise.resolve();
+  validateAccess(): Promise<null> {
+    return Promise.resolve(null);
   }
 
   createSecret(): Promise<{ id: string; name: string }> {

@@ -209,6 +209,7 @@ export function createSandboxProviderCatalog(client: TrueForge): SandboxProvider
         reachable: data.reachable,
         authOk: data.authOk,
         ...(data.errorCode === undefined ? {} : { errorCode: data.errorCode }),
+        ...(data.backend === undefined ? {} : { backend: { name: data.backend.name, version: data.backend.version } }),
       };
     },
   };

@@ -307,6 +307,24 @@ describe('SandboxSettings', () => {
     expect(host.tested[0]?.apiKey).toBeUndefined();
   });
 
+  it('names the gateway backend next to a successful connection', async () => {
+    const host = createFakeHost([msbProvider], {
+      reachable: true,
+      authOk: true,
+      backend: { name: 'boxlite', version: '0.16.4' },
+    });
+    const { wrapper: Wrapper } = host;
+    render(
+      <Wrapper>
+        <SandboxSettings />
+      </Wrapper>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toBe('Connected · BoxLite 0.16.4');
+    });
+  });
+
   it('names an invalid tenant id instead of calling the gateway unreachable', async () => {
     const host = createFakeHost([msbProvider], { reachable: false, authOk: false, errorCode: 'invalid_tenant' });
     const { wrapper: Wrapper } = host;

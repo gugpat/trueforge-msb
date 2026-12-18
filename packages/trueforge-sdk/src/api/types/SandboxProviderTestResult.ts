@@ -5,6 +5,7 @@ import type * as TrueForge from "../index.js";
 export interface SandboxProviderTestResult {
     /** The API key was accepted. */
     authOk: boolean;
+    backend?: TrueForge.SandboxProviderTestBackend;
     errorCode?: TrueForge.SandboxProviderTestErrorCode;
     /** The provider answered. */
     reachable: boolean;

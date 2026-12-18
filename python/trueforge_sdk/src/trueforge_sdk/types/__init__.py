@@ -257,6 +257,7 @@ if typing.TYPE_CHECKING:
     from .sandbox_provider_last_switch import SandboxProviderLastSwitch
     from .sandbox_provider_manifest import SandboxProviderManifest
     from .sandbox_provider_switch_failure import SandboxProviderSwitchFailure
+    from .sandbox_provider_test_backend import SandboxProviderTestBackend
     from .sandbox_provider_test_error_code import SandboxProviderTestErrorCode
     from .sandbox_provider_test_result import SandboxProviderTestResult
     from .schedule import Schedule
@@ -619,6 +620,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "SandboxProviderLastSwitch": ".sandbox_provider_last_switch",
     "SandboxProviderManifest": ".sandbox_provider_manifest",
     "SandboxProviderSwitchFailure": ".sandbox_provider_switch_failure",
+    "SandboxProviderTestBackend": ".sandbox_provider_test_backend",
     "SandboxProviderTestErrorCode": ".sandbox_provider_test_error_code",
     "SandboxProviderTestResult": ".sandbox_provider_test_result",
     "Schedule": ".schedule",
@@ -1005,6 +1007,7 @@ __all__ = [
     "SandboxProviderLastSwitch",
     "SandboxProviderManifest",
     "SandboxProviderSwitchFailure",
+    "SandboxProviderTestBackend",
     "SandboxProviderTestErrorCode",
     "SandboxProviderTestResult",
     "Schedule",

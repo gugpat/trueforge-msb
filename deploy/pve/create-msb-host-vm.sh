@@ -16,13 +16,16 @@ Usage: create-msb-host-vm.sh --vmid ID --sshkey FILE --storage STORE --snippets 
   --memory MB          RAM in MB (default: 8192)
   --disk GB            disk size (default: 40)
   --bridge BR          bridge (default: vmbr0)
-  --user NAME          cloud-init user (default: claude)
+  --vlan TAG           VLAN tag on the bridge (default: untagged)
+  --ip CIDR|dhcp       address (default: dhcp)
+  --gateway IP         gateway, only with a static --ip
+  --user NAME          cloud-init user (default: ubuntu)
   --yes                actually execute
 EOF
 }
 
 VMID="" SSHKEY="" NAME="msb-host" STORAGE="" SNIPPETS="" CORES=4 MEMORY=8192 DISK=40
-BRIDGE="vmbr0" CIUSER="claude" APPLY=0
+BRIDGE="vmbr0" VLAN="" IPCFG="dhcp" GATEWAY="" CIUSER="ubuntu" APPLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --vmid) VMID="$2"; shift 2 ;;
@@ -34,6 +37,9 @@ while [ $# -gt 0 ]; do
     --memory) MEMORY="$2"; shift 2 ;;
     --disk) DISK="$2"; shift 2 ;;
     --bridge) BRIDGE="$2"; shift 2 ;;
+    --vlan) VLAN="$2"; shift 2 ;;
+    --ip) IPCFG="$2"; shift 2 ;;
+    --gateway) GATEWAY="$2"; shift 2 ;;
     --user) CIUSER="$2"; shift 2 ;;
     --yes) APPLY=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -41,6 +47,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$VMID" ] && [ -n "$SSHKEY" ] && [ -n "$STORAGE" ] && [ -n "$SNIPPETS" ] || { usage; exit 2; }
+[ -z "$GATEWAY" ] || [ "$IPCFG" != dhcp ] || { echo "--gateway needs a static --ip." >&2; exit 2; }
 [ -r "$SSHKEY" ] || { echo "SSH key not readable: $SSHKEY" >&2; exit 2; }
 
 IMG_BASE="https://cloud-images.ubuntu.com/noble/current"
@@ -60,7 +67,7 @@ SNIPPET_DIR="$(pvesm path "${SNIPPETS}:snippets/${SNIPPET}" 2>/dev/null | xargs 
 cat <<EOF
 Plan on $(hostname):
   VM ${VMID} '${NAME}': cpu host, ${CORES} vCPU, ${MEMORY} MB (balloon 0), ${DISK}G on ${STORAGE}
-  Network ${BRIDGE} DHCP, firewall=1, onboot 0, cloud-init user '${CIUSER}' with $(basename "$SSHKEY")
+  Network ${BRIDGE}${VLAN:+ (VLAN ${VLAN})} ${IPCFG}${GATEWAY:+ via ${GATEWAY}}, firewall=1, onboot 0, cloud-init user '${CIUSER}' with $(basename "$SSHKEY")
   Image ${IMG_BASE}/${IMG} (SHA256 checked against SHA256SUMS), working directory ${WORK}
   Vendor snippet ${SNIPPETS}:snippets/${SNIPPET} (installs qemu-guest-agent)
 Rollback: qm stop ${VMID}; qm destroy ${VMID} --purge; rm ${SNIPPET_DIR}/${SNIPPET}; rm -r ${WORK}
@@ -83,12 +90,12 @@ runcmd:
 EOF
 
 qm create "$VMID" --name "$NAME" --cpu host --cores "$CORES" --memory "$MEMORY" --balloon 0 \
-  --net0 "virtio,bridge=${BRIDGE},firewall=1" --scsihw virtio-scsi-single --ostype l26 \
+  --net0 "virtio,bridge=${BRIDGE},firewall=1${VLAN:+,tag=${VLAN}}" --scsihw virtio-scsi-single --ostype l26 \
   --agent enabled=1 --onboot 0 --serial0 socket --vga serial0
 qm set "$VMID" --scsi0 "${STORAGE}:0,import-from=${WORK}/${IMG}"
 qm resize "$VMID" scsi0 "${DISK}G"
 qm set "$VMID" --ide2 "${STORAGE}:cloudinit" --boot order=scsi0 \
-  --ciuser "$CIUSER" --sshkeys "$SSHKEY" --ipconfig0 ip=dhcp \
+  --ciuser "$CIUSER" --sshkeys "$SSHKEY" --ipconfig0 "ip=${IPCFG}${GATEWAY:+,gw=${GATEWAY}}" \
   --cicustom "vendor=${SNIPPETS}:snippets/${SNIPPET}"
 rm -f "${WORK:?}/${IMG}"
 qm start "$VMID"

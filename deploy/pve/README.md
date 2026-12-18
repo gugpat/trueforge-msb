@@ -1,6 +1,8 @@
 # Proxmox scripts for TrueForge with microsandbox
 
-For Proxmox VE 8.x. All scripts run as root, print only their plan without `--yes`, and check beforehand that the ID is
+For Proxmox VE 8.x on x86_64 hosts with nested virtualization enabled (`nested=1` for `kvm_amd`/`kvm_intel`) and a
+storage with content type `snippets`. Storage names are options, and so are bridge, VLAN and static IP (defaults:
+`vmbr0`, untagged, DHCP). The VM login user defaults to `ubuntu` (`--user`). All scripts run as root, print only their plan without `--yes`, and check beforehand that the ID is
 free. **Review the plan before every run with `--yes`.**
 
 | Script                       | Where               | What                                                                                                 |
@@ -22,19 +24,19 @@ Workflow for a new msb host:
 scp deploy/pve/create-msb-host-vm.sh root@<node>:/root/
 ssh root@<node> 'bash /root/create-msb-host-vm.sh --vmid <ID> --sshkey /root/<key>.pub --storage <storage> --snippets <snippet-storage>'        # plan
 ssh root@<node> 'bash /root/create-msb-host-vm.sh --vmid <ID> --sshkey /root/<key>.pub --storage <storage> --snippets <snippet-storage> --yes'  # after review
-scp deploy/pve/msb-host-setup.sh claude@<vm-ip>:
-ssh claude@<vm-ip> 'sudo bash msb-host-setup.sh --yes'
+scp deploy/pve/msb-host-setup.sh <user>@<vm-ip>:
+ssh <user>@<vm-ip> 'sudo bash msb-host-setup.sh --yes'
 ```
 
 `msb-host-setup.sh` aborts if the CPU lacks `bmi2` or `avx2` (the microsandbox guest kernel then does not boot;
 `msb doctor` does not notice). It installs Docker, Node 22 (NodeSource, key fingerprint verified, `corepack enable`)
 and creates the system user `msb-gateway` (home `/var/lib/msb-gateway-home`, groups `kvm`, `docker`); microsandbox
-runs for this user, not for `claude`. Finally a smoke test boots an `alpine` sandbox, runs `true` in it, and removes the
+runs for this user, not for the login user. Finally a smoke test boots an `alpine` sandbox, runs `true` in it, and removes the
 sandbox and image again. Then code and CA:
 
 ```bash
-SSH_OPTS='-i ~/.ssh/<key> -o IdentitiesOnly=yes' bash deploy/pve/ship-bundle.sh --target claude@<vm-ip> --dest <dir> --yes
-ssh claude@<vm-ip> 'sudo bash <dir>/deploy/pve/msb-gateway-ca.sh --out /etc/msb-gateway-ca --cn <dns-name> --ip <vm-ip> --yes'
+SSH_OPTS='-i ~/.ssh/<key> -o IdentitiesOnly=yes' bash deploy/pve/ship-bundle.sh --target <user>@<vm-ip> --dest <dir> --yes
+ssh <user>@<vm-ip> 'sudo bash <dir>/deploy/pve/msb-gateway-ca.sh --out /etc/msb-gateway-ca --cn <dns-name> --ip <vm-ip> --yes'
 ```
 
 Only `ca.crt` leaves the host (`NODE_EXTRA_CA_CERTS` in TrueForge); `ca.key` stays there.
@@ -43,10 +45,10 @@ Then the service. `ship-bundle.sh` puts the bundle at `/tmp/trueforge-msb.bundle
 `/opt/msb-gateway` is created (`msb-gateway` cannot read `/home`):
 
 ```bash
-ssh claude@<vm-ip> 'sudo git init -q /opt/msb-gateway 2>/dev/null; \
+ssh <user>@<vm-ip> 'sudo git init -q /opt/msb-gateway 2>/dev/null; \
   sudo git -C /opt/msb-gateway fetch -q --force /tmp/trueforge-msb.bundle "+refs/ship/*:refs/ship/*" && \
   sudo git -C /opt/msb-gateway checkout -q --detach <commit>'
-ssh claude@<vm-ip> 'sudo bash /opt/msb-gateway/deploy/pve/install-msb-gateway.sh --checkout /opt/msb-gateway \
+ssh <user>@<vm-ip> 'sudo bash /opt/msb-gateway/deploy/pve/install-msb-gateway.sh --checkout /opt/msb-gateway \
   --public-url https://<dns-name>:8443 --cert-dir /etc/msb-gateway-ca'          # plan; add --yes after review
 ```
 
@@ -67,13 +69,13 @@ The same gateway code with `MSB_GATEWAY_BACKEND=boxlite`, on its own host with i
 the VM:
 
 ```bash
-scp deploy/pve/boxlite-host-setup.sh claude@<vm-ip>:
-ssh claude@<vm-ip> 'sudo bash boxlite-host-setup.sh'          # plan
-ssh claude@<vm-ip> 'sudo bash boxlite-host-setup.sh --yes'    # after review
-SSH_OPTS='-i ~/.ssh/<key> -o IdentitiesOnly=yes' bash deploy/pve/ship-bundle.sh --target claude@<vm-ip> --dest <dir> --yes
-ssh claude@<vm-ip> 'sudo bash <dir>/deploy/pve/msb-gateway-ca.sh --out /etc/msb-gateway-ca --cn <dns-name> --ip <vm-ip> --yes'
+scp deploy/pve/boxlite-host-setup.sh <user>@<vm-ip>:
+ssh <user>@<vm-ip> 'sudo bash boxlite-host-setup.sh'          # plan
+ssh <user>@<vm-ip> 'sudo bash boxlite-host-setup.sh --yes'    # after review
+SSH_OPTS='-i ~/.ssh/<key> -o IdentitiesOnly=yes' bash deploy/pve/ship-bundle.sh --target <user>@<vm-ip> --dest <dir> --yes
+ssh <user>@<vm-ip> 'sudo bash <dir>/deploy/pve/msb-gateway-ca.sh --out /etc/msb-gateway-ca --cn <dns-name> --ip <vm-ip> --yes'
 # root-owned checkout /opt/msb-gateway from /tmp/trueforge-msb.bundle as above, then:
-ssh claude@<vm-ip> 'sudo bash /opt/msb-gateway/deploy/pve/install-boxlite-gateway.sh --checkout /opt/msb-gateway \
+ssh <user>@<vm-ip> 'sudo bash /opt/msb-gateway/deploy/pve/install-boxlite-gateway.sh --checkout /opt/msb-gateway \
   --public-url https://<dns-name>:8443 --cert-dir /etc/msb-gateway-ca \
   --dns-forwarder <resolver-ip> [--dns-forwarder <resolver-ip>] --dns-allow <domain> ...'   # plan; add --yes after review
 ```
@@ -188,7 +190,7 @@ scp /tmp/trueforge-ct.bundle root@<node>:/root/
 Fetch the CA from the msb host: only `ca.crt`, never `ca.key` (the script rejects files containing `PRIVATE KEY`):
 
 ```bash
-ssh claude@<msb-host> sudo cat /etc/msb-gateway-ca/ca.crt > /tmp/ca.crt && scp /tmp/ca.crt root@<node>:/root/msb-gateway-ca.crt
+ssh <user>@<msb-host> sudo cat /etc/msb-gateway-ca/ca.crt > /tmp/ca.crt && scp /tmp/ca.crt root@<node>:/root/msb-gateway-ca.crt
 scp deploy/pve/create-trueforge-ct.sh root@<node>:/root/
 ssh root@<node> 'bash /root/create-trueforge-ct.sh --ctid <ID> --template <storage>:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst --rootfs <storage> --bundle /root/trueforge-ct.bundle --gateway-ca /root/msb-gateway-ca.crt'        # plan
 ssh root@<node> 'bash /root/create-trueforge-ct.sh --ctid <ID> --template <storage>:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst --rootfs <storage> --bundle /root/trueforge-ct.bundle --gateway-ca /root/msb-gateway-ca.crt --yes'  # after review

@@ -16,6 +16,9 @@ Usage: create-trueforge-ct.sh --ctid ID --template VOLID --rootfs STORE [options
   --cores N          (default: 4)
   --memory MB        (default: 4096)
   --bridge BR        (default: vmbr0)
+  --vlan TAG         VLAN tag on the bridge (default: untagged)
+  --ip CIDR|dhcp     address (default: dhcp)
+  --gateway IP       gateway, only with a static --ip
   --repo URL         TrueForge repo (default: https://github.com/truefoundry/trueforge)
   --ref REF          branch/tag/commit (default: main)
   --bundle PATH      git bundle on the node instead of --repo/--ref (contains exactly one ref refs/ship/*, is placed
@@ -27,7 +30,7 @@ EOF
 }
 
 CTID="" HOSTNAME_="trueforge" TEMPLATE="" ROOTFS=""
-DISK=20 CORES=4 MEMORY=4096 BRIDGE="vmbr0" REPO="https://github.com/truefoundry/trueforge" REF="main" APPLY=0
+DISK=20 CORES=4 MEMORY=4096 BRIDGE="vmbr0" VLAN="" IPCFG="dhcp" GATEWAY="" REPO="https://github.com/truefoundry/trueforge" REF="main" APPLY=0
 BUNDLE="" GATEWAY_CA="" REPO_SET=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -39,6 +42,9 @@ while [ $# -gt 0 ]; do
     --cores) CORES="$2"; shift 2 ;;
     --memory) MEMORY="$2"; shift 2 ;;
     --bridge) BRIDGE="$2"; shift 2 ;;
+    --vlan) VLAN="$2"; shift 2 ;;
+    --ip) IPCFG="$2"; shift 2 ;;
+    --gateway) GATEWAY="$2"; shift 2 ;;
     --repo) REPO="$2"; REPO_SET=1; shift 2 ;;
     --ref) REF="$2"; REPO_SET=1; shift 2 ;;
     --bundle) BUNDLE="$2"; shift 2 ;;
@@ -83,7 +89,7 @@ pvesm list "${TEMPLATE%%:*}" --content vztmpl | grep -q "${TEMPLATE}" || { echo 
 cat <<EOF
 Plan on $(hostname):
   CT ${CTID} '${HOSTNAME_}': unprivileged, nesting=1,keyctl=1, ${CORES} cores, ${MEMORY} MB, ${DISK}G on ${ROOTFS}
-  Network ${BRIDGE} DHCP, firewall=1, onboot 1, no root password (access: pct enter ${CTID})
+  Network ${BRIDGE}${VLAN:+ (VLAN ${VLAN})} ${IPCFG}${GATEWAY:+ via ${GATEWAY}}, firewall=1, onboot 1, no root password (access: pct enter ${CTID})
   Docker from download.docker.com, TrueForge ${SRC_DESC} into /opt/trueforge, ${COMPOSE_CMD} up -d --build (~15 min)
   ${CA_DESC}
   .env: TRUEFORGE_API_KEY and POSTGRES_PASSWORD random; no LLM/sandbox keys
@@ -94,7 +100,7 @@ EOF
 
 pct create "$CTID" "$TEMPLATE" --hostname "$HOSTNAME_" --unprivileged 1 --features nesting=1,keyctl=1 \
   --cores "$CORES" --memory "$MEMORY" --swap 512 --rootfs "${ROOTFS}:${DISK}" \
-  --net0 "name=eth0,bridge=${BRIDGE},firewall=1,ip=dhcp,type=veth" --onboot 1 --ostype debian \
+  --net0 "name=eth0,bridge=${BRIDGE},firewall=1,ip=${IPCFG}${GATEWAY:+,gw=${GATEWAY}}${VLAN:+,tag=${VLAN}},type=veth" --onboot 1 --ostype debian \
   --description "TrueForge via Docker Compose (${SRC_DESC})"
 pct start "$CTID"
 sleep 5

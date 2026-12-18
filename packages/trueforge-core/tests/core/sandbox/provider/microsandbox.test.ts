@@ -543,15 +543,63 @@ describe('MicrosandboxSandboxProvider', () => {
       await expect(makeProvider().validateAccess()).resolves.toEqual({ name: 'microsandbox', version: '0.8.5' });
     });
 
+    it('drops the backend name the gateway puts in front of the version', async () => {
+      mockFetch(
+        json(200, { status: 'ok', backend: 'boxlite', backend_version: 'boxlite 0.16.4' }),
+        gatewayError(404, 'not_found'),
+      );
+
+      await expect(makeProvider().validateAccess()).resolves.toEqual({ name: 'boxlite', version: '0.16.4' });
+    });
+
     it.each([
       ['a backend without a version', json(200, { status: 'ok', backend: 'boxlite' })],
+      ['an unknown runtime version', json(200, { status: 'ok', backend: 'microsandbox', backend_version: 'unknown' })],
+      ['a version that only repeats the name', json(200, { status: 'ok', backend: 'fake', backend_version: 'fake' })],
+      ['a name with no version after it', json(200, { status: 'ok', backend: 'boxlite', backend_version: 'boxlite ' })],
       ['an empty backend name', json(200, { status: 'ok', backend: '', backend_version: '1' })],
       ['an oversized version', json(200, { status: 'ok', backend: 'boxlite', backend_version: 'x'.repeat(65) })],
       ['a non-JSON body', new Response('ok', { status: 200 })],
+      [
+        'a version with spaces',
+        json(200, { status: 'ok', backend: 'boxlite', backend_version: '0.16.4 key verified' }),
+      ],
+      [
+        'a version with a separator dot',
+        json(200, { status: 'ok', backend: 'boxlite', backend_version: '0.16.4 · ok' }),
+      ],
+      [
+        'a version with a control character',
+        json(200, { status: 'ok', backend: 'boxlite', backend_version: '0.16\u202e4' }),
+      ],
+      ['a backend name with spaces', json(200, { status: 'ok', backend: 'box lite', backend_version: '0.16.4' })],
+      [
+        'a body over the size cap without a length header',
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              const padding = 'x'.repeat(5000);
+              controller.enqueue(
+                new TextEncoder().encode(JSON.stringify({ backend: 'boxlite', backend_version: '0.16.4', padding })),
+              );
+              controller.close();
+            },
+          }),
+          { status: 200 },
+        ),
+      ],
+      [
+        'a body whose declared length is over the size cap',
+        new Response(JSON.stringify({ backend: 'boxlite', backend_version: '0.16.4' }), {
+          status: 200,
+          headers: { 'Content-Length': '1000000' },
+        }),
+      ],
     ])('treats %s as an unknown backend without failing', async (_case, health) => {
-      mockFetch(health, gatewayError(404, 'not_found'));
+      const fetchMock = mockFetch(health, gatewayError(404, 'not_found'));
 
       await expect(makeProvider().validateAccess()).resolves.toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     it('rejects a tenant name the gateway would refuse without calling it', async () => {

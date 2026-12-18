@@ -57,11 +57,15 @@ const BuildResponseSchema = z.object({
 });
 const ExecResponseSchema = z.object({ exit_code: z.number(), output: z.string(), timed_out: z.boolean() });
 const NatsTokenResponseSchema = z.object({ url: z.string() });
-// The health route is unauthenticated on an operator-supplied URL, so only short identifiers are taken over.
+// The health route is unauthenticated on an operator-supplied URL and its answer reaches a UI label, so only
+// short plain identifiers are taken over and the body read is capped.
+const HEALTH_BODY_MAX_BYTES = 4096;
+const BACKEND_IDENTIFIER_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$/;
 const GatewayHealthBackendSchema = z.object({
-  backend: z.string().min(1).max(64),
-  backend_version: z.string().min(1).max(64),
+  backend: z.string().regex(BACKEND_IDENTIFIER_PATTERN),
+  backend_version: z.string().max(128),
 });
+type GatewayHealthBackend = z.infer<typeof GatewayHealthBackendSchema>;
 
 /** Gateway rejection outside the file/sandbox-gone cases that have their own sandbox error types. */
 export class MicrosandboxGatewayError extends Error {
@@ -88,6 +92,63 @@ export interface MicrosandboxSandboxProviderOptions {
   maxDurationMinutes: number;
   fileMaxBytesForDownload: number;
   logger: Logger;
+}
+
+/**
+ * Some gateway backends prefix the version with their own name ("boxlite 0.16.4") or report "unknown" when the
+ * runtime cannot be asked; the caller shows name and version side by side, so only a bare version counts.
+ */
+function toBackendInfo({ backend, backend_version }: GatewayHealthBackend): SandboxBackendInfo | null {
+  const prefix = `${backend} `;
+  const hasPrefix = backend_version.toLowerCase().startsWith(prefix.toLowerCase());
+  const version = (hasPrefix ? backend_version.slice(prefix.length) : backend_version).trim();
+  if (!BACKEND_IDENTIFIER_PATTERN.test(version) || version.toLowerCase() === 'unknown' || version === backend) {
+    return null;
+  }
+  return { name: backend, version };
+}
+
+/** Reads a JSON body of at most `maxBytes`; a larger, unreadable or non-JSON body yields undefined. */
+async function readSmallJson(response: Response, maxBytes: number): Promise<unknown> {
+  const body = response.body;
+  if (body === null) {
+    return undefined;
+  }
+  const declaredLength = Number(response.headers.get('content-length') ?? Number.NaN);
+  if (declaredLength > maxBytes) {
+    await body.cancel().catch(() => undefined);
+    return undefined;
+  }
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  try {
+    for (;;) {
+      const result = await reader.read();
+      if (result.done) {
+        break;
+      }
+      const chunk: unknown = result.value;
+      if (!(chunk instanceof Uint8Array)) {
+        await reader.cancel().catch(() => undefined);
+        return undefined;
+      }
+      received += chunk.byteLength;
+      if (received > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return undefined;
+      }
+      chunks.push(chunk);
+    }
+  } catch {
+    await reader.cancel().catch(() => undefined);
+    return undefined;
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    return undefined;
+  }
 }
 
 /** Hostnames reach the gateway trimmed, lowercase and without a trailing dot; empty entries drop. */
@@ -222,8 +283,8 @@ export class MicrosandboxSandboxProvider implements SandboxProvider<DaytonaSandb
     if (!health.ok) {
       throw new MicrosandboxGatewayError(health.status, 'unhealthy', { message: undefined, cause: undefined });
     }
-    const reported = GatewayHealthBackendSchema.safeParse(await health.json().catch(() => null));
-    const backend = reported.success ? { name: reported.data.backend, version: reported.data.backend_version } : null;
+    const reported = GatewayHealthBackendSchema.safeParse(await readSmallJson(health, HEALTH_BODY_MAX_BYTES));
+    const backend = reported.success ? toBackendInfo(reported.data) : null;
     const probe = await this.request({
       json: undefined,
       bytes: undefined,

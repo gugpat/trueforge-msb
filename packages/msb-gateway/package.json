@@ -19,11 +19,11 @@
     "@boxlite-ai/boxlite": "0.16.4",
     "@hono/node-server": "^2.1.6",
     "better-sqlite3": "^13.0.3",
-    "hono": "^4.13.11",
+    "hono": "^4.13.16",
     "microsandbox": "0.8.5",
     "tsx": "^4.23.15",
     "winston": "^3.19.0",
-    "ws": "^8.23.2",
+    "ws": "^8.23.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

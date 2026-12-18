@@ -1,0 +1,58 @@
+# Installation: deploy/pve/install-boxlite-gateway.sh (checkout, dependencies, AppArmor profile, DNS filter, this
+# unit, /etc/boxlite-gateway/env, /etc/boxlite-gateway/api_key, TLS files). The script replaces paths under
+# /opt/msb-gateway with --checkout.
+[Unit]
+Description=msb-gateway with the BoxLite backend (HTTP/WS gateway in front of BoxLite microVMs)
+# On shutdown the order is reversed: this service first (it stops the boxes), then the DNS filter,
+# Docker and the network.
+After=network-online.target docker.service unbound.service apparmor.service
+Wants=network-online.target unbound.service
+
+[Service]
+Type=simple
+User=boxlite-gateway
+Group=boxlite-gateway
+# docker is root-equivalent; deliberate, needed for docker build (as in msb-gateway.service).
+SupplementaryGroups=kvm docker
+# Non-secret MSB_GATEWAY_* settings; the API key is passed as a systemd credential, never through the environment.
+EnvironmentFile=/etc/boxlite-gateway/env
+LoadCredential=api_key:/etc/boxlite-gateway/api_key
+Environment=MSB_GATEWAY_API_KEY_FILE=%d/api_key
+Environment=HOME=/var/lib/boxlite-gateway-home
+Environment=MSB_GATEWAY_BACKEND=boxlite
+# The AppArmor profile in /etc/apparmor.d is bound to the runtime under this directory.
+Environment=MSB_GATEWAY_BOXLITE_HOME=/var/lib/boxlite-gateway-home/.boxlite
+# The BoxLite resolver resolves through the resolv.conf of this process: only here does it point to the filtering
+# unbound. /etc/resolv.conf is the link to the systemd-resolved stub. A bind directly on the stub would be lost as soon
+# as resolved replaces it via rename; in a private tmpfs that replacement does not reach the service. The tmpfs also
+# hides the resolved Varlink socket (otherwise nss-resolve would bypass the filter). Untested with BoxLite on a host.
+# No "-" prefix: if the file is missing, the service does not start instead of resolving unfiltered.
+TemporaryFileSystem=/run/systemd/resolve:ro
+BindReadOnlyPaths=/etc/boxlite-resolv.conf:/run/systemd/resolve/stub-resolv.conf
+WorkingDirectory=/opt/msb-gateway/packages/msb-gateway
+ExecStart=/usr/bin/env node --import tsx /opt/msb-gateway/packages/msb-gateway/src/main.ts
+# Creates /var/lib/boxlite-gateway (owned by boxlite-gateway); MSB_GATEWAY_STATE_DB must point there.
+StateDirectory=boxlite-gateway
+ReadWritePaths=/var/lib/boxlite-gateway-home
+# The BoxLite DB (secrets in plaintext) and the home directory: owner only.
+UMask=0077
+# As in msb-gateway.service; all four are untested with BoxLite under systemd (NoNewPrivs was only observed on the
+# box processes, not on a gateway started this way, whose bwrap call needs the AppArmor profile).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# Deliberately not set (untested, may break /dev/kvm, the jailer's user namespace or libkrun):
+# CapabilityBoundingSet=, PrivateDevices=, RestrictNamespaces=, SystemCallFilter=, MemoryDenyWriteExecute=,
+# Delegate= (cgroup limits for boxes).
+# The boxes are not detached and end with the gateway: SIGTERM goes only to the gateway, which stops them in an
+# orderly way itself; whatever is still running afterwards is killed by systemd. Untested with BoxLite.
+KillMode=mixed
+# Maximum of MSB_GATEWAY_SHUTDOWN_TIMEOUT_SECONDS (120 s, default 25 s) plus box stop (parallel, per box
+# at most 15 s grace period, 5 s wait and kill) plus margin.
+TimeoutStopSec=160
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

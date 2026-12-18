@@ -42,7 +42,7 @@ import type {
   SandboxEnvironmentVersionStatus,
   StoredSandboxEnvironmentManifest,
 } from '../../schemas/sandboxEnvironment';
-import type { StoredSandboxProviderManifest } from '../../schemas/sandboxProvider';
+import type { StoredSandboxProviderLastSwitch, StoredSandboxProviderManifest } from '../../schemas/sandboxProvider';
 import type { ScheduleManifest, ScheduleRunStatus, ScheduleStatus } from '../../schemas/schedule';
 import type { SkillManifest } from '../../schemas/skill';
 import type { WebSearchProviderManifest } from '../../schemas/webSearchProvider';
@@ -312,6 +312,8 @@ export interface SandboxProviderTable {
   tenant_id: string;
   /** StoredSandboxProviderManifest document; replaced whole on every upsert */
   manifest: JsonbColumn<StoredSandboxProviderManifest>;
+  /** StoredSandboxProviderLastSwitch document of the latest switch; NULL until one rebased or failed environments */
+  last_switch: JsonbColumn<StoredSandboxProviderLastSwitch> | null;
   created_at: string;
   updated_at: string;
 }

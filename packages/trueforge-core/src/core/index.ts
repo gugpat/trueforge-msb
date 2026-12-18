@@ -292,16 +292,20 @@ export type {
 } from './sandbox/codeMode/types';
 export { DaytonaSandboxProvider } from './sandbox/provider/DaytonaProvider';
 export type { DaytonaSandboxProviderOptions } from './sandbox/provider/DaytonaProvider';
-export {
-  DAYTONA_SNAPSHOT_NOT_STARTED_REASON,
-  createDaytonaSandboxEnvironment,
-} from './sandbox/provider/DaytonaSandboxEnvironment';
+export { createDaytonaSandboxEnvironment } from './sandbox/provider/DaytonaSandboxEnvironment';
 export type {
   DaytonaSandboxEnvironment,
   DaytonaSandboxEnvironmentOptions,
 } from './sandbox/provider/DaytonaSandboxEnvironment';
 export { absolutizeRelativeExecEnv } from './sandbox/provider/execEnv';
-export { ensureExecSuccess, shellEscape } from './sandbox/provider/Provider';
+export {
+  MICROSANDBOX_INVALID_TENANT_CODE,
+  MICROSANDBOX_INVALID_TENANT_MESSAGE,
+  MicrosandboxGatewayError,
+  MicrosandboxSandboxProvider,
+} from './sandbox/provider/MicrosandboxProvider';
+export type { MicrosandboxSandboxProviderOptions } from './sandbox/provider/MicrosandboxProvider';
+export { SANDBOX_BUILD_NOT_STARTED_REASON, ensureExecSuccess, shellEscape } from './sandbox/provider/Provider';
 export type {
   ExecErrorResult,
   ExecResult,

@@ -9,7 +9,7 @@ import { EnvironmentFormDrawer } from '@/atoms/environments/EnvironmentFormDrawe
 import type { MonacoEditorCoreProps } from '@/atoms/MonacoEditorCore.js';
 import { ToasterProvider } from '@/containers/ToasterContainer.js';
 import { ServerProvider } from '@/server/ServerContext.js';
-import type { SandboxEnvironment, SandboxEnvironmentServer } from '@/server/types.js';
+import type { SandboxEnvironment, SandboxEnvironmentLimits, SandboxEnvironmentServer } from '@/server/types.js';
 import { createMockAgentUIServer, createMockSandboxEnvironmentServer } from '../../server/mockServer.js';
 
 vi.mock('@/atoms/MonacoEditorCore.js', () => ({
@@ -69,6 +69,7 @@ const editEnvironment: SandboxEnvironment = {
   enabled: true,
   isDefault: false,
   statusReason: null,
+  build: { providerType: 'daytona' as const, gatewayUrl: null, buildRef: 'trueforge-test' },
   manifest: { name: 'node-web', description: '' },
   createdBySubject: {
     subjectId: 'user-1',
@@ -86,6 +87,7 @@ function renderDrawer({
   onSaved = vi.fn(),
   track,
   readOnly = false,
+  limits,
 }: {
   mode?: 'create' | 'edit';
   environment?: SandboxEnvironment;
@@ -93,6 +95,7 @@ function renderDrawer({
   onSaved?: () => void;
   track?: TrackAnalytics;
   readOnly?: boolean;
+  limits?: SandboxEnvironmentLimits;
 } = {}) {
   const savedEnvironment = async ({ manifest }: { manifest: SandboxEnvironment['manifest'] }) => ({
     id: 'e1',
@@ -102,6 +105,7 @@ function renderDrawer({
     enabled: true,
     isDefault: false,
     statusReason: null,
+    build: { providerType: 'daytona' as const, gatewayUrl: null, buildRef: 'trueforge-test' },
     manifest,
     createdBySubject: {
       subjectId: 'user-1',
@@ -118,7 +122,20 @@ function renderDrawer({
     createOrUpdateEnvironment,
     ...environmentOverrides,
   });
-  const server = createMockAgentUIServer({ sandboxEnvironments: environmentServer });
+  const base = createMockAgentUIServer();
+  const server = createMockAgentUIServer({
+    sandboxEnvironments: environmentServer,
+    ...(limits
+      ? {
+          getCapabilities: async () => {
+            const capabilities = await base.getCapabilities();
+            return {
+              data: { ...capabilities.data, sandbox: { enabled: true, environments: { enabled: true, limits } } },
+            };
+          },
+        }
+      : {}),
+  });
   const onOpenChange = vi.fn();
 
   const tree = (
@@ -141,6 +158,15 @@ function renderDrawer({
 }
 
 describe('EnvironmentFormDrawer', () => {
+  it('shows the server resource limits as hints and max attributes', async () => {
+    renderDrawer({ limits: { cpuMax: 4, memoryGibMax: 8, diskGibMax: 10, buildScriptMaxLength: 20000 } });
+
+    const cpu = await screen.findByLabelText(/CPU \(max 4\)/);
+    expect(cpu).toHaveAttribute('max', '4');
+    expect(screen.getByLabelText(/Memory \(GB\) \(max 8\)/)).toHaveAttribute('max', '8');
+    expect(screen.getByLabelText(/Disk \(GB\) \(max 10\)/)).toHaveAttribute('max', '10');
+  });
+
   it('keeps long scripts in a fixed-height inline shell editor', async () => {
     const buildScript = Array.from({ length: 80 }, (_, index) => `echo "line ${index + 1}"`).join('\n');
     renderDrawer({

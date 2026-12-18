@@ -1372,7 +1372,7 @@ client.models.list()
 </details>
 
 ## SandboxEnvironments
-<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L34-L75">list</a>(...) -> ListSandboxEnvironmentsResponse</code></summary>
+<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L35-L76">list</a>(...) -> ListSandboxEnvironmentsResponse</code></summary>
 <dl>
 <dd>
 
@@ -1450,7 +1450,7 @@ client.sandbox_environments.list()
 </dl>
 </details>
 
-<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L77-L110">create</a>(...) -> GetSandboxEnvironmentResponse</code></summary>
+<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L78-L111">create</a>(...) -> GetSandboxEnvironmentResponse</code></summary>
 <dl>
 <dd>
 
@@ -1524,7 +1524,7 @@ client.sandbox_environments.create(
 </dl>
 </details>
 
-<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L112-L145">create_or_update</a>(...) -> GetSandboxEnvironmentResponse</code></summary>
+<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L113-L146">create_or_update</a>(...) -> GetSandboxEnvironmentResponse</code></summary>
 <dl>
 <dd>
 
@@ -1598,7 +1598,7 @@ client.sandbox_environments.create_or_update(
 </dl>
 </details>
 
-<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L147-L177">get</a>(...) -> GetSandboxEnvironmentResponse</code></summary>
+<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L148-L178">get</a>(...) -> GetSandboxEnvironmentResponse</code></summary>
 <dl>
 <dd>
 
@@ -1656,7 +1656,7 @@ client.sandbox_environments.get(
 </dl>
 </details>
 
-<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L179-L211">delete</a>(...) -> DeleteSandboxEnvironmentResponse</code></summary>
+<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L180-L212">delete</a>(...) -> DeleteSandboxEnvironmentResponse</code></summary>
 <dl>
 <dd>
 
@@ -1728,7 +1728,7 @@ client.sandbox_environments.delete(
 </dl>
 </details>
 
-<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L213-L258">update</a>(...) -> GetSandboxEnvironmentResponse</code></summary>
+<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L214-L259">update</a>(...) -> GetSandboxEnvironmentResponse</code></summary>
 <dl>
 <dd>
 
@@ -1797,6 +1797,136 @@ client.sandbox_environments.update(
 <dd>
 
 **is_default:** `typing.Optional[bool]` — If true, make this environment the default in new chats and agents.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L261-L291">list_agents</a>(...) -> ListSandboxEnvironmentAgentsResponse</code></summary>
+<dl>
+<dd>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from trueforge_sdk import TrueForge
+
+client = TrueForge(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.sandbox_environments.list_agents(
+    name="name",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**name:** `str` — Sandbox environment name.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.sandbox_environments.<a href="src/trueforge_sdk/sandbox_environments/client.py#L293-L325">rebuild</a>(...) -> GetSandboxEnvironmentResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Starts a new build of a failed environment with its current manifest. Other statuses are rejected.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from trueforge_sdk import TrueForge
+
+client = TrueForge(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.sandbox_environments.rebuild(
+    name="name",
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**name:** `str` — Sandbox environment name.
     
 </dd>
 </dl>
@@ -6688,7 +6818,7 @@ client.settings.model_providers.delete(
 </details>
 
 ## Settings SandboxProviders
-<details><summary><code>client.settings.sandbox_providers.<a href="src/trueforge_sdk/settings/sandbox_providers/client.py#L30-L55">get</a>() -> GetSandboxProviderResponse</code></summary>
+<details><summary><code>client.settings.sandbox_providers.<a href="src/trueforge_sdk/settings/sandbox_providers/client.py#L31-L56">get</a>() -> GetSandboxProviderResponse</code></summary>
 <dl>
 <dd>
 
@@ -6750,7 +6880,7 @@ client.settings.sandbox_providers.get()
 </dl>
 </details>
 
-<details><summary><code>client.settings.sandbox_providers.<a href="src/trueforge_sdk/settings/sandbox_providers/client.py#L57-L100">create_or_update</a>(...) -> GetSandboxProviderResponse</code></summary>
+<details><summary><code>client.settings.sandbox_providers.<a href="src/trueforge_sdk/settings/sandbox_providers/client.py#L58-L101">create_or_update</a>(...) -> GetSandboxProviderResponse</code></summary>
 <dl>
 <dd>
 
@@ -6777,7 +6907,7 @@ Upserts the single sandbox provider for this tenant: creates it or replaces its 
 <dd>
 
 ```python
-from trueforge_sdk import TrueForge, SandboxProviderManifest, DaytonaSandboxProviderAuth
+from trueforge_sdk import TrueForge, DaytonaSandboxProvider, DaytonaSandboxProviderAuth
 
 client = TrueForge(
     token="<token>",
@@ -6785,7 +6915,7 @@ client = TrueForge(
 )
 
 client.settings.sandbox_providers.create_or_update(
-    manifest=SandboxProviderManifest(
+    manifest=DaytonaSandboxProvider(
         auth=DaytonaSandboxProviderAuth(
             api_key="api_key",
         ),
@@ -6811,7 +6941,88 @@ client.settings.sandbox_providers.create_or_update(
 <dl>
 <dd>
 
-**manifest:** `SandboxProviderManifest` 
+**request:** `UpdateSandboxProviderRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**request_options:** `typing.Optional[RequestOptions]` — Request-specific configuration.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.settings.sandbox_providers.<a href="src/trueforge_sdk/settings/sandbox_providers/client.py#L103-L146">test</a>(...) -> TestSandboxProviderResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Checks reachability and the API key without saving. A redacted `auth.api_key` tests with the stored key. The outcome is in the response body, not the status code.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```python
+from trueforge_sdk import TrueForge, DaytonaSandboxProvider, DaytonaSandboxProviderAuth
+
+client = TrueForge(
+    token="<token>",
+    base_url="https://yourhost.com/path/to/api",
+)
+
+client.settings.sandbox_providers.test(
+    manifest=DaytonaSandboxProvider(
+        auth=DaytonaSandboxProviderAuth(
+            api_key="api_key",
+        ),
+        auto_archive_interval_in_minutes=1,
+        auto_delete_interval_in_minutes=1,
+        auto_stop_interval_in_minutes=1,
+        exec_timeout_ms=1,
+        type="daytona",
+    ),
+)
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `UpdateSandboxProviderRequest` 
     
 </dd>
 </dl>

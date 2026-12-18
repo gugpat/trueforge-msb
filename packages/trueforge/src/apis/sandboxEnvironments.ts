@@ -6,9 +6,11 @@
 import { DaytonaError } from '@daytona/sdk';
 import { OpenAPIHono, type RouteHandler } from '@hono/zod-openapi';
 import { InvalidPageTokenError } from '@truefoundry/trueforge-core/agent-session';
+import { MicrosandboxGatewayError } from '@truefoundry/trueforge-core/core';
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Logger } from 'winston';
+import type { Authorizer } from '../auth/authorizer';
 import {
   canManageOrDeleteEnvironment,
   createdBySubjectFromRequestContext,
@@ -29,10 +31,13 @@ import {
   createSandboxEnvironmentRoute,
   deleteSandboxEnvironmentRoute,
   getSandboxEnvironmentRoute,
+  listSandboxEnvironmentAgentsRoute,
   listSandboxEnvironmentsRoute,
   patchSandboxEnvironmentRoute,
   putSandboxEnvironmentRoute,
+  rebuildSandboxEnvironmentRoute,
 } from '../routes/sandboxEnvironmentRoutes';
+import { isProviderSwitchSecretsFailure } from '../sandbox/environment/switchProvider';
 import {
   deleteSandboxEnvironmentSecrets,
   SandboxEnvironmentSecretSyncError,
@@ -40,10 +45,15 @@ import {
 } from '../sandbox/environment/syncSecrets';
 import {
   buildNextVersion,
+  isBuiltElsewhere,
   redactManifestSecrets,
   resolveSandboxEnvironmentIdentity,
 } from '../sandbox/environment/version';
-import { getDaytonaAuthorizationErrorMessage, toSandboxProviderFromRecord } from '../sandbox/providerUtils';
+import {
+  getSandboxProviderAuthorizationErrorMessage,
+  toSandboxGatewayRejectionMessage,
+  toSandboxProviderFromRecord,
+} from '../sandbox/providerUtils';
 import {
   RESERVED_SANDBOX_ENVIRONMENT_NAME,
   type CreateSandboxEnvironmentRequest,
@@ -71,6 +81,7 @@ function reservedEnvironmentDeleteRejection(): string {
 
 export interface SandboxEnvironmentsRouterDeps<TTransaction> {
   sandboxEnvironmentStore: ISandboxEnvironmentStore<TTransaction>;
+  authorizer: Authorizer;
   resolveAgentStore: (c: Context) => IAgentStore<TTransaction>;
   sandboxProviderStore: ISandboxProviderStore<TTransaction>;
   resolveRequestContext: ResolveRequestContext;
@@ -78,9 +89,8 @@ export interface SandboxEnvironmentsRouterDeps<TTransaction> {
 }
 
 function toSandboxEnvironment({ environment, version }: SandboxEnvironmentWithVersion): SandboxEnvironment {
-  const { type, sandbox_provider, ...manifest } = version.manifest;
+  const { type, sandbox_provider, gateway_url, ...manifest } = version.manifest;
   void type;
-  void sandbox_provider;
   return {
     id: environment.id,
     name: environment.name,
@@ -90,6 +100,7 @@ function toSandboxEnvironment({ environment, version }: SandboxEnvironmentWithVe
     is_default: environment.is_default,
     status: version.status,
     status_reason: version.status_reason,
+    build: { provider_type: sandbox_provider, gateway_url: gateway_url ?? null, build_ref: version.external_ref },
     manifest: redactManifestSecrets(manifest),
     created_by_subject: environment.created_by_subject,
     created_at: environment.created_at,
@@ -109,9 +120,13 @@ function sandboxEnvironmentSecretHttpError(error: unknown): { status: 422 | 502;
   if (!(error instanceof SandboxEnvironmentSecretSyncError)) {
     return undefined;
   }
-  const authorizationMessage = getDaytonaAuthorizationErrorMessage(error.cause);
+  const authorizationMessage = getSandboxProviderAuthorizationErrorMessage(error.cause);
   if (authorizationMessage !== undefined) {
     return { status: 422, message: authorizationMessage };
+  }
+  if (error.cause instanceof MicrosandboxGatewayError) {
+    const message = toSandboxGatewayRejectionMessage(error.cause);
+    return { status: error.cause.status >= 400 && error.cause.status < 500 ? 422 : 502, message };
   }
   const statusCode = error.cause instanceof DaytonaError ? error.cause.statusCode : undefined;
   if (statusCode !== undefined && statusCode >= 400 && statusCode < 500) {
@@ -125,6 +140,36 @@ export function createSandboxEnvironmentsRouter<TTransaction>(
   deps: SandboxEnvironmentsRouterDeps<TTransaction>,
 ): OpenAPIHono {
   const { sandboxEnvironmentStore: store, resolveAgentStore, resolveRequestContext, logger } = deps;
+
+  /** Agents using the environment, split into the names the caller may read and a count of the rest. */
+  const listUsingAgents = async ({
+    c,
+    environment_name,
+  }: {
+    c: Context;
+    environment_name: string;
+  }): Promise<{ names: string[]; hidden_count: number }> => {
+    const context = resolveRequestContext(c);
+    const agentStore = resolveAgentStore(c);
+    const all = await agentStore.listAgentNamesUsingSandboxEnvironment({
+      tenant_id: context.tenant_id,
+      environment_name,
+    });
+    const access = await deps.authorizer.listAgentAccess({ context, action: 'read' });
+    if (access.kind === 'all') {
+      return { names: [...all], hidden_count: 0 };
+    }
+    const readable = await agentStore.listAgents({
+      tenant_id: context.tenant_id,
+      external_ids: access.agent_external_ids,
+      agent_name: undefined,
+      limit: undefined,
+      page_token: undefined,
+    });
+    const readableNames = new Set(readable.data.map(agent => agent.name));
+    const names = all.filter(agentName => readableNames.has(agentName));
+    return { names, hidden_count: all.length - names.length };
+  };
 
   const listHandler: RouteHandler<typeof listSandboxEnvironmentsRoute> = async c => {
     const { tenant_id } = resolveRequestContext(c);
@@ -165,11 +210,14 @@ export function createSandboxEnvironmentsRouter<TTransaction>(
     body,
     mode,
     existing,
+    force_new_external_ref = false,
   }: {
     c: Context;
     body: CreateSandboxEnvironmentRequest | UpdateSandboxEnvironmentRequest;
     mode: 'create' | 'upsert';
     existing: SandboxEnvironmentWithVersion | undefined;
+    /** A rebuild: a `ready` build is idempotent at the gateway, so a retry needs a new ref. */
+    force_new_external_ref?: boolean;
   }): Promise<WriteSandboxEnvironmentOutcome> {
     const requestContext = resolveRequestContext(c);
     const { manifest } = body;
@@ -183,13 +231,17 @@ export function createSandboxEnvironmentsRouter<TTransaction>(
       if (provider === undefined) {
         return { kind: 'error', status: 422, message: 'No sandbox provider configured' };
       }
-      const existingSecrets = existing
-        ? await store.listSecretsByEnvironment({ environment_id: existing.environment.id })
+      const identity = resolveSandboxEnvironmentIdentity(provider.manifest);
+      // Built at another provider or gateway: neither its secrets nor its build exist here, so start over.
+      const builtElsewhere =
+        existing !== undefined && isBuiltElsewhere({ manifest: existing.version.manifest, identity });
+      const reusable = builtElsewhere ? undefined : existing;
+      const existingSecrets = reusable
+        ? await store.listSecretsByEnvironment({ environment_id: reusable.environment.id })
         : [];
-      const identity = resolveSandboxEnvironmentIdentity(provider.manifest.type);
       const synced_secrets = await syncSandboxEnvironmentSecrets({
         secrets: manifest.networking?.secrets ?? [],
-        previous: existing?.version.manifest.networking?.secrets ?? [],
+        previous: reusable?.version.manifest.networking?.secrets ?? [],
         existing: existingSecrets,
         provider: toSandboxProviderFromRecord({
           record: provider,
@@ -206,20 +258,33 @@ export function createSandboxEnvironmentsRouter<TTransaction>(
         created_by_subject,
         synced_secrets,
         buildVersion: ({
+          environment_id,
           existing_version,
           existing_manifest,
           existing_external_ref,
-        }: ExistingSandboxEnvironmentVersion) =>
-          Promise.resolve({
+        }: ExistingSandboxEnvironmentVersion) => {
+          // A rebuild retries the failed version it read; a concurrent rebuild or save already replaced it.
+          if (
+            force_new_external_ref &&
+            existing !== undefined &&
+            (environment_id !== existing.environment.id || existing_version !== existing.version.version)
+          ) {
+            return Promise.reject(
+              new SandboxEnvironmentVersionConflictError({ environment_id, version: existing.version.version }),
+            );
+          }
+          return Promise.resolve({
             ...buildNextVersion({
               ...(existing_version !== undefined ? { existing_version } : {}),
               ...(existing_manifest ? { previous_manifest: existing_manifest } : {}),
               ...(existing_external_ref ? { previous_external_ref: existing_external_ref } : {}),
               manifest,
               identity,
+              force_new_external_ref: builtElsewhere || force_new_external_ref,
             }),
             created_by_subject,
-          }),
+          });
+        },
       };
       const result =
         mode === 'create' ? await store.createEnvironment(writeInput) : await store.upsertEnvironment(writeInput);
@@ -280,6 +345,45 @@ export function createSandboxEnvironmentsRouter<TTransaction>(
     return c.json({ data: outcome.environment }, 200);
   };
 
+  const listAgentsHandler: RouteHandler<typeof listSandboxEnvironmentAgentsRoute> = async c => {
+    const { tenant_id } = resolveRequestContext(c);
+    const { name } = c.req.valid('param');
+    if (!(await store.getEnvironment({ tenant_id, name }))) {
+      return c.json({ error: { message: `Sandbox environment not found: ${name}` } }, 404);
+    }
+    const { names, hidden_count } = await listUsingAgents({ c, environment_name: name });
+    return c.json({ data: names.map(agentName => ({ name: agentName })), hidden_count }, 200);
+  };
+
+  const rebuildHandler: RouteHandler<typeof rebuildSandboxEnvironmentRoute> = async c => {
+    const requestContext = resolveRequestContext(c);
+    const { name } = c.req.valid('param');
+    if (!canManageOrDeleteEnvironment(requestContext, { action: 'edit', name })) {
+      return c.json({ error: { message: FORBIDDEN_SANDBOX_ENVIRONMENT_WRITE } }, 403);
+    }
+    const existing = await store.getEnvironment({ tenant_id: requestContext.tenant_id, name });
+    if (!existing) {
+      return c.json({ error: { message: `Sandbox environment not found: ${name}` } }, 404);
+    }
+    if (existing.version.status !== 'failed') {
+      return c.json(
+        { error: { message: `Sandbox environment "${name}" is not failed; only failed builds can be rebuilt` } },
+        409,
+      );
+    }
+    const { status_reason } = existing.version;
+    if (isProviderSwitchSecretsFailure(status_reason)) {
+      return c.json({ error: { message: status_reason } }, 409);
+    }
+    // The redacted stored manifest round-trips: redacted secret values keep the stored ones.
+    const body: UpdateSandboxEnvironmentRequest = { manifest: toSandboxEnvironment(existing).manifest };
+    const outcome = await writeSandboxEnvironment({ c, body, mode: 'upsert', existing, force_new_external_ref: true });
+    if (outcome.kind === 'error') {
+      return c.json({ error: { message: outcome.message } }, outcome.status);
+    }
+    return c.json({ data: outcome.environment }, 200);
+  };
+
   const deleteHandler: RouteHandler<typeof deleteSandboxEnvironmentRoute> = async c => {
     const requestContext = resolveRequestContext(c);
     const { tenant_id } = requestContext;
@@ -290,17 +394,12 @@ export function createSandboxEnvironmentsRouter<TTransaction>(
     if (!canManageOrDeleteEnvironment(requestContext, { action: 'delete', name })) {
       return c.json({ error: { message: FORBIDDEN_SANDBOX_ENVIRONMENT_WRITE } }, 403);
     }
-    const agentNames = await resolveAgentStore(c).listAgentNamesUsingSandboxEnvironment({
-      tenant_id,
-      environment_name: name,
-    });
-    if (agentNames.length > 0) {
+    const { names, hidden_count } = await listUsingAgents({ c, environment_name: name });
+    if (names.length > 0 || hidden_count > 0) {
+      const hidden = hidden_count > 0 ? `${String(hidden_count)} agent(s) you cannot see` : undefined;
+      const referenced = [...(names.length > 0 ? [names.join(', ')] : []), ...(hidden ? [hidden] : [])].join(' and ');
       return c.json(
-        {
-          error: {
-            message: `Sandbox environment "${name}" is referenced by agent(s): ${agentNames.join(', ')}`,
-          },
-        },
+        { error: { message: `Sandbox environment "${name}" is referenced by agent(s): ${referenced}` } },
         409,
       );
     }
@@ -393,9 +492,11 @@ export function createSandboxEnvironmentsRouter<TTransaction>(
   const router = new OpenAPIHono();
   router.openapi(listSandboxEnvironmentsRoute, listHandler);
   router.openapi(getSandboxEnvironmentRoute, getHandler);
+  router.openapi(listSandboxEnvironmentAgentsRoute, listAgentsHandler);
   router.openapi(createSandboxEnvironmentRoute, createHandler);
   router.openapi(putSandboxEnvironmentRoute, putHandler);
   router.openapi(patchSandboxEnvironmentRoute, patchHandler);
+  router.openapi(rebuildSandboxEnvironmentRoute, rebuildHandler);
   router.openapi(deleteSandboxEnvironmentRoute, deleteHandler);
   return router;
 }

@@ -236,9 +236,13 @@ export function configureOutboundUrlGuard(config: {
   blockedHosts = config.blockedHosts.map(normalizeHost);
 }
 
-export async function assertSafeOutboundUrl(input: string | URL | Request): Promise<void> {
+/** `enforce` checks even when the guard is switched off, for callers with their own opt-out. */
+export async function assertSafeOutboundUrl(
+  input: string | URL | Request,
+  options: { enforce?: boolean } = {},
+): Promise<void> {
   const url = parseOutboundUrl(input);
-  if (!guardEnabled) {
+  if (!guardEnabled && options.enforce !== true) {
     return;
   }
   const host = normalizeHost(url.hostname);

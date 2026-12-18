@@ -431,6 +431,7 @@ export type {
   CreateSkillRequest,
   CreateSkillRequestBase,
   CreateWebSearchProviderRequest,
+  DaytonaSandboxConfig,
   DecisionModelBase,
   DecisionModelCatalogEntry,
   DecisionModelCatalogServer,
@@ -450,6 +451,7 @@ export type {
   MemoryCatalogServer,
   MemoryProviderBase,
   MemoryProviderCatalogEntry,
+  MicrosandboxSandboxConfig,
   Model,
   ModelAutoRouting,
   ModelCatalogServer,
@@ -472,6 +474,9 @@ export type {
   SandboxCatalogServer,
   SandboxProviderBase,
   SandboxProviderCatalogEntry,
+  SandboxProviderConfig,
+  SandboxProviderLastSwitch,
+  SandboxProviderTestResult,
   SaveAgentRequest,
   SaveAgentResult,
   SearchAgentsParams,
@@ -545,7 +550,6 @@ export type {
   AgentSessionsProps,
 } from './atoms/agent-details/types.js';
 export { AgentMetricsContainer } from './containers/AgentMetricsContainer.js';
-export type { DaytonaSandboxConfig } from './plugins/trueforge-agent-server-adapter/catalogs/sandboxProviderCatalog.js';
 export type { SessionEventTimelineSegment, SessionEventType } from './utils/sessionEventTimeline.js';
 export type { SessionTurnView } from './utils/sessionTurnViews.js';
 

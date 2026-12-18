@@ -163,8 +163,10 @@ export const SandboxEnvironmentManifestRequestSchema = SandboxEnvironmentManifes
  */
 export const SandboxEnvironmentIdentitySchema = z
   .object({
-    type: z.enum(['daytona', 'truefoundry']),
-    sandbox_provider: z.enum(['daytona', 'truefoundry']),
+    type: z.enum(['daytona', 'microsandbox', 'truefoundry']),
+    sandbox_provider: z.enum(['daytona', 'microsandbox', 'truefoundry']),
+    // Microsandbox only: builds and secrets live on one gateway, so a version records which.
+    gateway_url: z.string().min(1).optional(),
   })
   .strict();
 
@@ -278,6 +280,16 @@ export const PatchSandboxEnvironmentRequestSchema = z
 
 const IsoTimestamp = z.iso.datetime().openapi({ type: 'string', format: 'date-time' });
 
+/** Read-only origin of the build: which provider (and gateway) holds the image of the latest version. */
+export const SandboxEnvironmentBuildSchema = z
+  .object({
+    provider_type: z.enum(['daytona', 'microsandbox', 'truefoundry']).describe('Provider the version was built for.'),
+    gateway_url: z.string().nullable().describe('Gateway holding the build; null unless microsandbox.'),
+    build_ref: z.string().describe('Provider-side build reference of the latest version.'),
+  })
+  .strict()
+  .openapi('SandboxEnvironmentBuild');
+
 export const SandboxEnvironmentSchema = z
   .object({
     id: z.string().min(1).describe('Immutable server-generated environment identifier.'),
@@ -288,6 +300,7 @@ export const SandboxEnvironmentSchema = z
     is_default: z.boolean().describe('If true, environment is selected by default in new chats and agents.'),
     status: SandboxEnvironmentVersionStatusSchema.describe('Readiness of the environment.'),
     status_reason: z.string().nullable().describe('Failure detail when status is failed; null otherwise.'),
+    build: SandboxEnvironmentBuildSchema,
     manifest: SandboxEnvironmentManifestSchema,
     created_by_subject: SubjectSchema,
     created_at: IsoTimestamp.describe('ISO-8601 create time.'),
@@ -299,6 +312,17 @@ export const SandboxEnvironmentSchema = z
 export const GetSandboxEnvironmentResponseSchema = z
   .object({ data: SandboxEnvironmentSchema })
   .openapi('GetSandboxEnvironmentResponse');
+
+export const SandboxEnvironmentAgentSchema = z
+  .object({ name: z.string().describe('Name of an agent that uses the environment.') })
+  .openapi('SandboxEnvironmentAgent');
+
+export const ListSandboxEnvironmentAgentsResponseSchema = z
+  .object({
+    data: z.array(SandboxEnvironmentAgentSchema).describe('Agents the caller may read.'),
+    hidden_count: z.number().int().min(0).describe('Agents using the environment that the caller may not read.'),
+  })
+  .openapi('ListSandboxEnvironmentAgentsResponse');
 
 export const ListSandboxEnvironmentsResponseSchema = z
   .object({

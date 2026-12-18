@@ -126,6 +126,7 @@ import {
   resolveSandboxProvider,
 } from '../runtime/sessionResources';
 import { restoreTurnEventLog } from '../runtime/turnEventLogRestore';
+import { resolveSandboxEnvironmentIdentity } from '../sandbox/environment/version';
 import { MAX_TITLE_LENGTH } from '../schemas/common';
 import type { AutoModelRoutingConfiguration } from '../schemas/configuration';
 import { assertGatewayMetadataRequestHeaders, X_TFY_METADATA } from '../truefoundry/gatewayMetadata';
@@ -540,6 +541,11 @@ function createTurnResolver(deps: {
         const environment = await resolveSandboxEnvironment({
           tenant_id,
           name: spec.config.sandbox.environment_name,
+          identity: resolveSandboxEnvironmentIdentity(
+            provider.type === 'microsandbox'
+              ? { type: provider.type, gateway_url: provider.gatewayUrl }
+              : { type: provider.type },
+          ),
           sandboxEnvironmentStore,
         });
         return buildTurnSandbox({

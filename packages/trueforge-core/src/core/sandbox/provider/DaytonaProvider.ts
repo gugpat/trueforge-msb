@@ -18,16 +18,17 @@ import {
 import type { CodeModeTransport } from '../codeMode/CodeModeTransport';
 import { CodeModeNatsTransport } from '../codeMode/nats/CodeModeNatsTransport';
 import { DEFAULT_PREVIEW_URL_EXPIRY_SECONDS, DEFAULT_SANDBOX_NATS_WS_PORT } from '../constants';
-import { DAYTONA_SNAPSHOT_NOT_STARTED_REASON, type DaytonaSandboxEnvironment } from './DaytonaSandboxEnvironment';
-import type {
-  ExecResult,
-  SandboxBuild,
-  SandboxCreateSecretParams,
-  SandboxDeleteSecretParams,
-  SandboxExecParams,
-  SandboxFileInfo,
-  SandboxProvider,
-  SandboxUpdateSecretParams,
+import type { DaytonaSandboxEnvironment } from './DaytonaSandboxEnvironment';
+import {
+  SANDBOX_BUILD_NOT_STARTED_REASON,
+  type ExecResult,
+  type SandboxBuild,
+  type SandboxCreateSecretParams,
+  type SandboxDeleteSecretParams,
+  type SandboxExecParams,
+  type SandboxFileInfo,
+  type SandboxProvider,
+  type SandboxUpdateSecretParams,
 } from './Provider';
 
 const SANDBOX_NOT_FOUND_STATUS = 404;
@@ -324,7 +325,7 @@ export class DaytonaSandboxProvider implements SandboxProvider<DaytonaSandboxEnv
     if (!snapshot) {
       return {
         status: 'pending',
-        reason: DAYTONA_SNAPSHOT_NOT_STARTED_REASON,
+        reason: SANDBOX_BUILD_NOT_STARTED_REASON,
         metadata: { build_ref: environment.snapshot_ref, image_uri: environment.image_uri },
       };
     }

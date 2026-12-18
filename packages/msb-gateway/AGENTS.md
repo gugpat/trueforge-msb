@@ -1,0 +1,6 @@
+- The wire contract lives in `docs/msb-provider/gateway-api.md` and `src/api/schemas.ts`; both MUST change together.
+- `process.env` MUST only be read in `src/config.ts`.
+- Secret values, placeholders, exec/file bodies and exec output MUST NEVER be logged or echoed in error responses; validation errors expose paths and codes only.
+- Every route except `GET /healthz` MUST require `Authorization: Bearer <api_key>`; the NATS WebSocket endpoint uses `?token=` instead.
+- Tests MUST use `tests/helpers.ts` (`makeDeps`, `makeApp`) and the fake backend, never a real microsandbox.
+- Exception: `tests/host/*.host.test.ts` drive a real microsandbox (or BoxLite, `boxlite.host.test.ts`) on the matching host; they are excluded from `test` and run only via `test:host` (`jest.host.config.mjs`).

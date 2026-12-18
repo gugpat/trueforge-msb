@@ -5,12 +5,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTrackAnalytics } from '../../analytics/AnalyticsProvider.js';
 import { AnalyticsEvents } from '../../analytics/events.js';
 import { useToasterOptional } from '../../containers/ToasterContainer.js';
-import { useSandboxEnvironmentServer } from '../../server/ServerContext.js';
+import { useSandboxEnvironmentServer, useServerCapabilities } from '../../server/ServerContext.js';
 import type { SandboxEnvironment } from '../../server/types.js';
 import { getErrorMessage } from '../../utils/getErrorMessage.js';
 import { Button } from '../primitives/Button.js';
 import { SideDrawer } from '../primitives/SideDrawer.js';
-import { defaultEnvironmentManifest } from './environmentDisplay.js';
+import { defaultEnvironmentManifest, formatBuildLocation, formatEnvironmentAgents } from './environmentDisplay.js';
 import {
   EnvironmentFormFields,
   formValuesToManifest,
@@ -18,6 +18,7 @@ import {
   validateEnvironmentForm,
   type EnvironmentFormValues,
 } from './EnvironmentFormFields.js';
+import { useEnvironmentAgents } from './useEnvironmentAgents.js';
 
 export type EnvironmentFormDrawerProps = {
   open: boolean;
@@ -39,6 +40,8 @@ export function EnvironmentFormDrawer({
 }: EnvironmentFormDrawerProps) {
   const environmentServer = useSandboxEnvironmentServer();
   const toaster = useToasterOptional();
+  const limits = useServerCapabilities()?.sandbox.environments?.limits;
+  const agents = useEnvironmentAgents(open && mode === 'edit' ? environment?.name : undefined);
   const track = useTrackAnalytics();
   const [form, setForm] = useState<EnvironmentFormValues>(() => manifestToFormValues(defaultEnvironmentManifest()));
   const [saving, setSaving] = useState(false);
@@ -116,7 +119,33 @@ export function EnvironmentFormDrawer({
         onSubmit={event => void handleSave(event)}
       >
         {error != null ? <p className="text-sm text-failure-bg">{error}</p> : null}
-        <EnvironmentFormFields values={form} onChange={setForm} nameDisabled={mode === 'edit'} readOnly={readOnly} />
+        {mode === 'edit' && environment != null ? (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg border border-border p-4 text-sm">
+            {environment.status === 'failed' && environment.statusReason != null ? (
+              <>
+                <dt className="text-text-secondary">Failure</dt>
+                <dd className="break-words text-failure-bg">{environment.statusReason}</dd>
+              </>
+            ) : null}
+            <dt className="text-text-secondary">Build</dt>
+            <dd className="break-all text-text-primary">
+              {environment.build.buildRef} on {formatBuildLocation(environment.build)}
+            </dd>
+            {agents === undefined ? null : (
+              <>
+                <dt className="text-text-secondary">Used by</dt>
+                <dd className="text-text-primary">{formatEnvironmentAgents(agents) || 'No agents'}</dd>
+              </>
+            )}
+          </dl>
+        ) : null}
+        <EnvironmentFormFields
+          values={form}
+          onChange={setForm}
+          nameDisabled={mode === 'edit'}
+          readOnly={readOnly}
+          {...(limits ? { limits } : {})}
+        />
       </form>
     </SideDrawer>
   );

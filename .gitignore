@@ -30,6 +30,7 @@ charts/*/charts/
 !.env.example
 !.env.test
 *.pem
+!packages/msb-gateway/tests/fixtures/test-only-*.pem
 *.key
 *.p12
 *.pfx

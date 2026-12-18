@@ -3,17 +3,20 @@
 import type * as TrueForge from "../../api/index.js";
 import * as core from "../../core/index.js";
 import type * as serializers from "../index.js";
+import { SandboxProviderLastSwitch } from "./SandboxProviderLastSwitch.js";
 import { SandboxProviderManifest } from "./SandboxProviderManifest.js";
 
 export const ConfiguredSandboxProvider: core.serialization.ObjectSchema<
     serializers.ConfiguredSandboxProvider.Raw,
     TrueForge.ConfiguredSandboxProvider
 > = core.serialization.object({
+    lastSwitch: core.serialization.property("last_switch", SandboxProviderLastSwitch.optional()),
     manifest: SandboxProviderManifest,
 });
 
 export declare namespace ConfiguredSandboxProvider {
     export interface Raw {
+        last_switch?: SandboxProviderLastSwitch.Raw | null;
         manifest: SandboxProviderManifest.Raw;
     }
 }

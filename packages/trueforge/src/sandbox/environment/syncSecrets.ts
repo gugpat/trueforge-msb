@@ -5,13 +5,26 @@ import { isDeepStrictEqual } from 'node:util';
 import type { SandboxEnvironmentSecretRecord, SyncedSandboxEnvironmentSecret } from '../../db/sandboxEnvironmentStore';
 import type { SandboxEnvironmentSecret } from '../../schemas/sandboxEnvironment';
 import { isRedactedSecretValue, MissingStoredSecretError } from '../../utils/secretRedaction';
-import { DAYTONA_RPC_TIMEOUT_MS, isDaytonaNotFoundError } from '../providerUtils';
+import { DAYTONA_RPC_TIMEOUT_MS, isSandboxProviderNotFoundError } from '../providerUtils';
 
 export class SandboxEnvironmentSecretSyncError extends Error {
   constructor(message: string, options: ErrorOptions) {
     super(message, options);
     this.name = 'SandboxEnvironmentSecretSyncError';
   }
+}
+
+/** Microsandbox bounds its own control calls at 30s; the 5s Daytona cap would abandon secrets the gateway still creates. */
+function withSecretRpcTimeout<T>({
+  provider,
+  operation,
+  label,
+}: {
+  provider: SandboxProvider<unknown>;
+  operation: Promise<T>;
+  label: string;
+}): Promise<T> {
+  return provider.type === 'microsandbox' ? operation : withTimeout(operation, DAYTONA_RPC_TIMEOUT_MS, label);
 }
 
 async function withSecretSyncError<T>(operation: Promise<T>): Promise<T> {
@@ -29,7 +42,7 @@ export async function deleteSandboxEnvironmentSecrets({
   secrets,
   provider,
 }: {
-  secrets: SandboxEnvironmentSecretRecord[];
+  secrets: Pick<SandboxEnvironmentSecretRecord, 'external_secret_id'>[];
   provider: SandboxProvider<unknown>;
 }): Promise<void> {
   // Providers without environments have no org-secret surface.
@@ -39,14 +52,14 @@ export async function deleteSandboxEnvironmentSecrets({
   for (const secret of secrets) {
     try {
       await withSecretSyncError(
-        withTimeout(
-          provider.deleteSecret({ secretId: secret.external_secret_id }),
-          DAYTONA_RPC_TIMEOUT_MS,
-          'sandbox environment secret delete',
-        ),
+        withSecretRpcTimeout({
+          provider,
+          operation: provider.deleteSecret({ secretId: secret.external_secret_id }),
+          label: 'sandbox environment secret delete',
+        }),
       );
     } catch (error) {
-      if (error instanceof SandboxEnvironmentSecretSyncError && isDaytonaNotFoundError(error.cause)) {
+      if (error instanceof SandboxEnvironmentSecretSyncError && isSandboxProviderNotFoundError(error.cause)) {
         continue;
       }
       throw error;
@@ -84,15 +97,15 @@ export async function syncSandboxEnvironmentSecrets({
       const hostsChanged = !isDeepStrictEqual(previousByName.get(secret.env)?.hosts, secret.hosts);
       if (valueChanged || hostsChanged) {
         await withSecretSyncError(
-          withTimeout(
-            provider.updateSecret({
+          withSecretRpcTimeout({
+            provider,
+            operation: provider.updateSecret({
               secretId: row.external_secret_id,
               hosts: secret.hosts,
               ...(valueChanged ? { value: secret.value } : {}),
             }),
-            DAYTONA_RPC_TIMEOUT_MS,
-            'sandbox environment secret update',
-          ),
+            label: 'sandbox environment secret update',
+          }),
         );
       }
       synced.push({
@@ -108,16 +121,16 @@ export async function syncSandboxEnvironmentSecrets({
     }
     const name = `trueforge-${randomUUID()}`;
     const created = await withSecretSyncError(
-      withTimeout(
-        provider.createSecret({
+      withSecretRpcTimeout({
+        provider,
+        operation: provider.createSecret({
           name,
           value: secret.value,
           description,
           hosts: secret.hosts,
         }),
-        DAYTONA_RPC_TIMEOUT_MS,
-        'sandbox environment secret create',
-      ),
+        label: 'sandbox environment secret create',
+      }),
     );
     synced.push({
       secret_name: secret.env,

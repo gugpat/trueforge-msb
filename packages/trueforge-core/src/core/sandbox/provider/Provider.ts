@@ -1,5 +1,8 @@
 import type { CodeModeTransport } from '../codeMode/CodeModeTransport';
 
+/** getBuildStatus reason when this environment's image build was never registered with the provider. */
+export const SANDBOX_BUILD_NOT_STARTED_REASON = 'Sandbox image build not started.';
+
 /** Command executed in sandbox — exitCode may be non-zero but the infra call succeeded. */
 export interface ExecSuccessResult {
   success: true;

@@ -7,6 +7,7 @@ from ..core.pagination import AsyncPager, SyncPager
 from ..core.request_options import RequestOptions
 from ..types.delete_sandbox_environment_response import DeleteSandboxEnvironmentResponse
 from ..types.get_sandbox_environment_response import GetSandboxEnvironmentResponse
+from ..types.list_sandbox_environment_agents_response import ListSandboxEnvironmentAgentsResponse
 from ..types.list_sandbox_environments_response import ListSandboxEnvironmentsResponse
 from ..types.sandbox_environment import SandboxEnvironment
 from ..types.sandbox_environment_manifest_request import SandboxEnvironmentManifestRequest
@@ -255,6 +256,72 @@ class SandboxEnvironmentsClient:
         _response = self._raw_client.update(
             name=name, enabled=enabled, is_default=is_default, request_options=request_options
         )
+        return _response.data
+
+    def list_agents(
+        self, *, name: str, request_options: typing.Optional[RequestOptions] = None
+    ) -> ListSandboxEnvironmentAgentsResponse:
+        """
+        Parameters
+        ----------
+        name : str
+            Sandbox environment name.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        ListSandboxEnvironmentAgentsResponse
+            Agents that reference the environment.
+
+        Examples
+        --------
+        from trueforge_sdk import TrueForge
+
+        client = TrueForge(
+            token="YOUR_TOKEN",
+            base_url="https://yourhost.com/path/to/api",
+        )
+        client.sandbox_environments.list_agents(
+            name="name",
+        )
+        """
+        _response = self._raw_client.list_agents(name=name, request_options=request_options)
+        return _response.data
+
+    def rebuild(
+        self, *, name: str, request_options: typing.Optional[RequestOptions] = None
+    ) -> GetSandboxEnvironmentResponse:
+        """
+        Starts a new build of a failed environment with its current manifest. Other statuses are rejected.
+
+        Parameters
+        ----------
+        name : str
+            Sandbox environment name.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        GetSandboxEnvironmentResponse
+            The environment with a new pending build.
+
+        Examples
+        --------
+        from trueforge_sdk import TrueForge
+
+        client = TrueForge(
+            token="YOUR_TOKEN",
+            base_url="https://yourhost.com/path/to/api",
+        )
+        client.sandbox_environments.rebuild(
+            name="name",
+        )
+        """
+        _response = self._raw_client.rebuild(name=name, request_options=request_options)
         return _response.data
 
 
@@ -546,4 +613,86 @@ class AsyncSandboxEnvironmentsClient:
         _response = await self._raw_client.update(
             name=name, enabled=enabled, is_default=is_default, request_options=request_options
         )
+        return _response.data
+
+    async def list_agents(
+        self, *, name: str, request_options: typing.Optional[RequestOptions] = None
+    ) -> ListSandboxEnvironmentAgentsResponse:
+        """
+        Parameters
+        ----------
+        name : str
+            Sandbox environment name.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        ListSandboxEnvironmentAgentsResponse
+            Agents that reference the environment.
+
+        Examples
+        --------
+        import asyncio
+
+        from trueforge_sdk import AsyncTrueForge
+
+        client = AsyncTrueForge(
+            token="YOUR_TOKEN",
+            base_url="https://yourhost.com/path/to/api",
+        )
+
+
+        async def main() -> None:
+            await client.sandbox_environments.list_agents(
+                name="name",
+            )
+
+
+        asyncio.run(main())
+        """
+        _response = await self._raw_client.list_agents(name=name, request_options=request_options)
+        return _response.data
+
+    async def rebuild(
+        self, *, name: str, request_options: typing.Optional[RequestOptions] = None
+    ) -> GetSandboxEnvironmentResponse:
+        """
+        Starts a new build of a failed environment with its current manifest. Other statuses are rejected.
+
+        Parameters
+        ----------
+        name : str
+            Sandbox environment name.
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        GetSandboxEnvironmentResponse
+            The environment with a new pending build.
+
+        Examples
+        --------
+        import asyncio
+
+        from trueforge_sdk import AsyncTrueForge
+
+        client = AsyncTrueForge(
+            token="YOUR_TOKEN",
+            base_url="https://yourhost.com/path/to/api",
+        )
+
+
+        async def main() -> None:
+            await client.sandbox_environments.rebuild(
+                name="name",
+            )
+
+
+        asyncio.run(main())
+        """
+        _response = await self._raw_client.rebuild(name=name, request_options=request_options)
         return _response.data

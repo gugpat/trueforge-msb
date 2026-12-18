@@ -1,5 +1,7 @@
 # Security Policy
 
+> **This is a fork.** Report vulnerabilities in the fork's own code (`packages/msb-gateway`, the `microsandbox` sandbox provider, `deploy/pve`) privately to this fork's maintainer through GitHub's "Report a vulnerability" button on this repository. TrueFoundry's program below covers upstream TrueForge only, not this fork. The commitments under "What to expect" are TrueFoundry's.
+
 ## Reporting a vulnerability
 
 Please do **not** report security vulnerabilities through public GitHub issues, discussions, or pull requests.

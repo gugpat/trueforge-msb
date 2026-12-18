@@ -855,6 +855,46 @@
         ],
         "type": "object"
       },
+      "CatalogDaytonaSandboxProvider": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_archive_interval_in_minutes": {
+            "description": "Minutes before Daytona auto-archives the sandbox (0 disables).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "auto_delete_interval_in_minutes": {
+            "description": "Minutes before Daytona auto-deletes the sandbox (0 disables).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "auto_stop_interval_in_minutes": {
+            "description": "Minutes of idle time before Daytona auto-stops the sandbox (0 disables).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "exec_timeout_ms": {
+            "description": "Default sandbox command exec timeout in milliseconds.",
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "type": {
+            "description": "Daytona sandbox provider.",
+            "enum": [
+              "daytona"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "exec_timeout_ms",
+          "auto_stop_interval_in_minutes",
+          "auto_archive_interval_in_minutes",
+          "auto_delete_interval_in_minutes"
+        ],
+        "type": "object"
+      },
       "CatalogDecisionModel": {
         "additionalProperties": false,
         "properties": {
@@ -937,6 +977,41 @@
         ],
         "type": "object"
       },
+      "CatalogMicrosandboxSandboxProvider": {
+        "additionalProperties": false,
+        "properties": {
+          "exec_timeout_ms": {
+            "description": "Default sandbox command exec timeout in milliseconds.",
+            "exclusiveMinimum": 0,
+            "maximum": 3600000,
+            "type": "integer"
+          },
+          "idle_timeout_minutes": {
+            "description": "Minutes of idle time before the sandbox is stopped (0 = never).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_duration_minutes": {
+            "description": "Maximum sandbox lifetime in minutes (0 = never).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": {
+            "description": "Microsandbox sandbox provider.",
+            "enum": [
+              "microsandbox"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "exec_timeout_ms",
+          "idle_timeout_minutes",
+          "max_duration_minutes"
+        ],
+        "type": "object"
+      },
       "CatalogModel": {
         "additionalProperties": false,
         "properties": {
@@ -975,44 +1050,21 @@
         ]
       },
       "CatalogSandboxProvider": {
-        "additionalProperties": false,
-        "properties": {
-          "auto_archive_interval_in_minutes": {
-            "description": "Minutes before Daytona auto-archives the sandbox (0 disables).",
-            "minimum": 0,
-            "type": "integer"
+        "discriminator": {
+          "mapping": {
+            "daytona": "#/components/schemas/CatalogDaytonaSandboxProvider",
+            "microsandbox": "#/components/schemas/CatalogMicrosandboxSandboxProvider"
           },
-          "auto_delete_interval_in_minutes": {
-            "description": "Minutes before Daytona auto-deletes the sandbox (0 disables).",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "auto_stop_interval_in_minutes": {
-            "description": "Minutes of idle time before Daytona auto-stops the sandbox (0 disables).",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "exec_timeout_ms": {
-            "description": "Default sandbox command exec timeout in milliseconds.",
-            "exclusiveMinimum": 0,
-            "type": "integer"
-          },
-          "type": {
-            "description": "Daytona sandbox provider.",
-            "enum": [
-              "daytona"
-            ],
-            "type": "string"
-          }
+          "propertyName": "type"
         },
-        "required": [
-          "type",
-          "exec_timeout_ms",
-          "auto_stop_interval_in_minutes",
-          "auto_archive_interval_in_minutes",
-          "auto_delete_interval_in_minutes"
-        ],
-        "type": "object"
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CatalogDaytonaSandboxProvider"
+          },
+          {
+            "$ref": "#/components/schemas/CatalogMicrosandboxSandboxProvider"
+          }
+        ]
       },
       "CatalogSkill": {
         "additionalProperties": false,
@@ -1517,6 +1569,9 @@
       "ConfiguredSandboxProvider": {
         "additionalProperties": false,
         "properties": {
+          "last_switch": {
+            "$ref": "#/components/schemas/SandboxProviderLastSwitch"
+          },
           "manifest": {
             "$ref": "#/components/schemas/SandboxProviderManifest"
           }
@@ -1914,6 +1969,50 @@
           "type",
           "name",
           "base_url"
+        ],
+        "type": "object"
+      },
+      "DaytonaSandboxProvider": {
+        "additionalProperties": false,
+        "properties": {
+          "auth": {
+            "$ref": "#/components/schemas/DaytonaSandboxProviderAuth"
+          },
+          "auto_archive_interval_in_minutes": {
+            "description": "Minutes before Daytona auto-archives the sandbox (0 disables).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "auto_delete_interval_in_minutes": {
+            "description": "Minutes before Daytona auto-deletes the sandbox (0 disables).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "auto_stop_interval_in_minutes": {
+            "description": "Minutes of idle time before Daytona auto-stops the sandbox (0 disables).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "exec_timeout_ms": {
+            "description": "Default sandbox command exec timeout in milliseconds.",
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "type": {
+            "description": "Daytona sandbox provider.",
+            "enum": [
+              "daytona"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "auth",
+          "exec_timeout_ms",
+          "auto_stop_interval_in_minutes",
+          "auto_archive_interval_in_minutes",
+          "auto_delete_interval_in_minutes"
         ],
         "type": "object"
       },
@@ -2970,6 +3069,27 @@
         ],
         "type": "object"
       },
+      "ListSandboxEnvironmentAgentsResponse": {
+        "properties": {
+          "data": {
+            "description": "Agents the caller may read.",
+            "items": {
+              "$ref": "#/components/schemas/SandboxEnvironmentAgent"
+            },
+            "type": "array"
+          },
+          "hidden_count": {
+            "description": "Agents using the environment that the caller may not read.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "hidden_count"
+        ],
+        "type": "object"
+      },
       "ListSandboxEnvironmentsResponse": {
         "properties": {
           "data": {
@@ -3685,6 +3805,66 @@
             "name": "USD"
           }
         }
+      },
+      "MicrosandboxSandboxProvider": {
+        "additionalProperties": false,
+        "properties": {
+          "auth": {
+            "$ref": "#/components/schemas/MicrosandboxSandboxProviderAuth"
+          },
+          "exec_timeout_ms": {
+            "description": "Default sandbox command exec timeout in milliseconds.",
+            "exclusiveMinimum": 0,
+            "maximum": 3600000,
+            "type": "integer"
+          },
+          "gateway_url": {
+            "description": "Base URL of the microsandbox gateway (https; http only for localhost).",
+            "format": "uri",
+            "type": "string"
+          },
+          "idle_timeout_minutes": {
+            "description": "Minutes of idle time before the sandbox is stopped (0 = never).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_duration_minutes": {
+            "description": "Maximum sandbox lifetime in minutes (0 = never).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": {
+            "description": "Microsandbox sandbox provider.",
+            "enum": [
+              "microsandbox"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "gateway_url",
+          "auth",
+          "exec_timeout_ms",
+          "idle_timeout_minutes",
+          "max_duration_minutes"
+        ],
+        "type": "object"
+      },
+      "MicrosandboxSandboxProviderAuth": {
+        "additionalProperties": false,
+        "description": "Microsandbox authentication credentials.",
+        "properties": {
+          "api_key": {
+            "description": "Microsandbox gateway API key. Responses are redacted; on PUT, a real value sets/rotates and a redacted value keeps the stored key.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_key"
+        ],
+        "type": "object"
       },
       "Model": {
         "properties": {
@@ -4703,6 +4883,9 @@
       "SandboxEnvironment": {
         "additionalProperties": false,
         "properties": {
+          "build": {
+            "$ref": "#/components/schemas/SandboxEnvironmentBuild"
+          },
           "created_at": {
             "description": "ISO-8601 create time.",
             "format": "date-time",
@@ -4762,10 +4945,54 @@
           "is_default",
           "status",
           "status_reason",
+          "build",
           "manifest",
           "created_by_subject",
           "created_at",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "SandboxEnvironmentAgent": {
+        "properties": {
+          "name": {
+            "description": "Name of an agent that uses the environment.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "SandboxEnvironmentBuild": {
+        "additionalProperties": false,
+        "properties": {
+          "build_ref": {
+            "description": "Provider-side build reference of the latest version.",
+            "type": "string"
+          },
+          "gateway_url": {
+            "description": "Gateway holding the build; null unless microsandbox.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_type": {
+            "description": "Provider the version was built for.",
+            "enum": [
+              "daytona",
+              "microsandbox",
+              "truefoundry"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider_type",
+          "gateway_url",
+          "build_ref"
         ],
         "type": "object"
       },
@@ -4798,6 +5025,33 @@
           "deleted"
         ],
         "type": "string"
+      },
+      "SandboxEnvironmentLimits": {
+        "properties": {
+          "build_script_max_length": {
+            "description": "Maximum characters in a build script.",
+            "type": "number"
+          },
+          "cpu_max": {
+            "description": "Maximum CPU cores per environment.",
+            "type": "number"
+          },
+          "disk_gib_max": {
+            "description": "Maximum disk in GiB per environment.",
+            "type": "number"
+          },
+          "memory_gib_max": {
+            "description": "Maximum memory in GiB per environment.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cpu_max",
+          "memory_gib_max",
+          "disk_gib_max",
+          "build_script_max_length"
+        ],
+        "type": "object"
       },
       "SandboxEnvironmentManifest": {
         "additionalProperties": false,
@@ -4965,54 +5219,102 @@
           "enabled": {
             "description": "Whether sandbox environments (snapshots / Environments UI) are available for this tenant.",
             "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SandboxEnvironmentLimits"
           }
         },
         "required": [
-          "enabled"
+          "enabled",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "SandboxProviderLastSwitch": {
+        "additionalProperties": false,
+        "properties": {
+          "failed": {
+            "description": "Environments that are still failed after the switch.",
+            "items": {
+              "$ref": "#/components/schemas/SandboxProviderSwitchFailure"
+            },
+            "type": "array"
+          },
+          "rebased": {
+            "description": "Environments rebuilt at the new provider.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rebased",
+          "failed"
         ],
         "type": "object"
       },
       "SandboxProviderManifest": {
+        "discriminator": {
+          "mapping": {
+            "daytona": "#/components/schemas/DaytonaSandboxProvider",
+            "microsandbox": "#/components/schemas/MicrosandboxSandboxProvider"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DaytonaSandboxProvider"
+          },
+          {
+            "$ref": "#/components/schemas/MicrosandboxSandboxProvider"
+          }
+        ]
+      },
+      "SandboxProviderSwitchFailure": {
         "additionalProperties": false,
         "properties": {
-          "auth": {
-            "$ref": "#/components/schemas/DaytonaSandboxProviderAuth"
+          "environment_name": {
+            "description": "Environment that could not be rebuilt at the new provider.",
+            "type": "string"
           },
-          "auto_archive_interval_in_minutes": {
-            "description": "Minutes before Daytona auto-archives the sandbox (0 disables).",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "auto_delete_interval_in_minutes": {
-            "description": "Minutes before Daytona auto-deletes the sandbox (0 disables).",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "auto_stop_interval_in_minutes": {
-            "description": "Minutes of idle time before Daytona auto-stops the sandbox (0 disables).",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "exec_timeout_ms": {
-            "description": "Default sandbox command exec timeout in milliseconds.",
-            "exclusiveMinimum": 0,
-            "type": "integer"
-          },
-          "type": {
-            "description": "Daytona sandbox provider.",
-            "enum": [
-              "daytona"
-            ],
+          "reason": {
+            "description": "Why the environment failed.",
             "type": "string"
           }
         },
         "required": [
-          "type",
-          "auth",
-          "exec_timeout_ms",
-          "auto_stop_interval_in_minutes",
-          "auto_archive_interval_in_minutes",
-          "auto_delete_interval_in_minutes"
+          "environment_name",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "SandboxProviderTestErrorCode": {
+        "description": "Why the connection test failed.",
+        "enum": [
+          "unreachable",
+          "key_rejected",
+          "permission_denied",
+          "invalid_tenant"
+        ],
+        "type": "string"
+      },
+      "SandboxProviderTestResult": {
+        "additionalProperties": false,
+        "properties": {
+          "auth_ok": {
+            "description": "The API key was accepted.",
+            "type": "boolean"
+          },
+          "error_code": {
+            "$ref": "#/components/schemas/SandboxProviderTestErrorCode"
+          },
+          "reachable": {
+            "description": "The provider answered.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reachable",
+          "auth_ok"
         ],
         "type": "object"
       },
@@ -5999,6 +6301,17 @@
           "supported",
           "categories",
           "enabled"
+        ],
+        "type": "object"
+      },
+      "TestSandboxProviderResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SandboxProviderTestResult"
+          }
+        },
+        "required": [
+          "data"
         ],
         "type": "object"
       },
@@ -10697,6 +11010,171 @@
         "x-fern-sdk-method-name": "update"
       }
     },
+    "/api/v1/sandbox-environments/{name}/agents": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Sandbox environment name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ResourceName"
+                },
+                {
+                  "description": "Sandbox environment name."
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSandboxEnvironmentAgentsResponse"
+                }
+              }
+            },
+            "description": "Agents that reference the environment."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthenticated."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorResponse"
+                }
+              }
+            },
+            "description": "Sandbox environment not found."
+          }
+        },
+        "summary": "List agents using a sandbox environment",
+        "tags": [
+          "Sandboxes"
+        ],
+        "x-fern-sdk-group-name": [
+          "sandboxEnvironments"
+        ],
+        "x-fern-sdk-method-name": "list_agents"
+      }
+    },
+    "/api/v1/sandbox-environments/{name}/rebuild": {
+      "post": {
+        "description": "Starts a new build of a failed environment with its current manifest. Other statuses are rejected.",
+        "parameters": [
+          {
+            "description": "Sandbox environment name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ResourceName"
+                },
+                {
+                  "description": "Sandbox environment name."
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetSandboxEnvironmentResponse"
+                }
+              }
+            },
+            "description": "The environment with a new pending build."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorResponse"
+                }
+              }
+            },
+            "description": "User does not have permission to edit Sandbox environment"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorResponse"
+                }
+              }
+            },
+            "description": "Sandbox environment not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorResponse"
+                }
+              }
+            },
+            "description": "The environment is not failed, or was updated concurrently."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorResponse"
+                }
+              }
+            },
+            "description": "Sandbox provider is missing, credentials are invalid, or rejected the secret."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorResponse"
+                }
+              }
+            },
+            "description": "Sandbox provider secret synchronization failed."
+          }
+        },
+        "summary": "Rebuild a failed sandbox environment",
+        "tags": [
+          "Sandboxes"
+        ],
+        "x-fern-sdk-group-name": [
+          "sandboxEnvironments"
+        ],
+        "x-fern-sdk-method-name": "rebuild"
+      }
+    },
     "/api/v1/schedules": {
       "get": {
         "description": "List schedules for the tenant, newest first.",
@@ -14016,6 +14494,52 @@
           "sandboxProviders"
         ],
         "x-fern-sdk-method-name": "create_or_update"
+      }
+    },
+    "/api/v1/settings/sandbox-providers/test": {
+      "post": {
+        "description": "Checks reachability and the API key without saving. A redacted `auth.api_key` tests with the stored key. The outcome is in the response body, not the status code.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSandboxProviderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestSandboxProviderResponse"
+                }
+              }
+            },
+            "description": "The test outcome."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body, or redacted API key with no stored secret to use."
+          }
+        },
+        "summary": "Test a sandbox provider connection",
+        "tags": [
+          "Sandboxes"
+        ],
+        "x-fern-sdk-group-name": [
+          "settings",
+          "sandboxProviders"
+        ],
+        "x-fern-sdk-method-name": "test"
       }
     },
     "/api/v1/settings/skills": {

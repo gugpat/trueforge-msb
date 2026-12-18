@@ -1,7 +1,9 @@
-import { DAYTONA_SNAPSHOT_NOT_STARTED_REASON } from '@truefoundry/trueforge-core/core';
+import { MicrosandboxGatewayError, SANDBOX_BUILD_NOT_STARTED_REASON } from '@truefoundry/trueforge-core/core';
 import { createLogger } from 'winston';
 import { createSandboxEnvironmentBuildRouter } from '../../../src/apis/sandboxEnvironmentBuild';
 import { createSandboxEnvironmentsRouter } from '../../../src/apis/sandboxEnvironments';
+import type { Authorizer } from '../../../src/auth/authorizer';
+import { TrueForgeAuthorizer } from '../../../src/auth/authorizer';
 import type { RequestContext } from '../../../src/auth/identity';
 import { STANDALONE_REQUEST_CONTEXT, TRUEFOUNDRY_TENANT_ADMIN_ROLE } from '../../../src/auth/identity';
 import { getTrueForgeAuthMode, isTrueFoundryModeEnabled, TrueForgeAuthMode } from '../../../src/config';
@@ -10,6 +12,8 @@ import { createSqliteDb } from '../../../src/db/sqlite/client';
 import { SqliteSandboxEnvironmentStore } from '../../../src/db/sqlite/sandbox-environment-store/SqliteSandboxEnvironmentStore';
 import { SqliteSandboxProviderStore } from '../../../src/db/sqlite/sandbox-provider-store/SqliteSandboxProviderStore';
 import * as providerUtils from '../../../src/sandbox/providerUtils';
+import { NameSchema } from '../../../src/schemas/common';
+import { toRedactedSecretValue } from '../../../src/utils/secretRedaction';
 
 jest.mock('../../../src/sandbox/providerUtils', () => {
   const actual = jest.requireActual<typeof import('../../../src/sandbox/providerUtils')>(
@@ -63,14 +67,24 @@ describe('sandbox environments API → build controller path', () => {
 
     // Runs between the delete handler's own checks and its store call — the race window.
     let duringDeletePreChecks: () => Promise<void> = () => Promise.resolve();
+    let agentNames: string[] = [];
+    let currentAuthorizer: Authorizer = new TrueForgeAuthorizer();
+    let readableAgentNames: string[] = [];
     const publicRouter = createSandboxEnvironmentsRouter({
       sandboxEnvironmentStore,
+      // Delegates so a test can swap the authorizer after the router exists.
+      authorizer: {
+        listAgentAccess: input => currentAuthorizer.listAgentAccess(input),
+        canAccessAgent: input => currentAuthorizer.canAccessAgent(input),
+        getPermissions: input => currentAuthorizer.getPermissions(input),
+      },
       resolveAgentStore: () =>
         ({
           listAgentNamesUsingSandboxEnvironment: jest.fn(async () => {
             await duringDeletePreChecks();
-            return [];
+            return agentNames;
           }),
+          listAgents: jest.fn(async () => ({ data: readableAgentNames.map(name => ({ name })) })),
         }) as never,
       sandboxProviderStore,
       resolveRequestContext: () => requestContext,
@@ -86,8 +100,18 @@ describe('sandbox environments API → build controller path', () => {
       publicRouter,
       buildRouter,
       sandboxEnvironmentStore,
+      sandboxProviderStore,
       setDuringDeletePreChecks(hook: () => Promise<void>) {
         duringDeletePreChecks = hook;
+      },
+      setAuthorizer(next: Authorizer) {
+        currentAuthorizer = next;
+      },
+      setReadableAgentNames(names: string[]) {
+        readableAgentNames = names;
+      },
+      setAgentNames(names: string[]) {
+        agentNames = names;
       },
       setSubject(subjectId: string, roles: string[] = STANDALONE_REQUEST_CONTEXT.roles) {
         requestContext = {
@@ -109,7 +133,7 @@ describe('sandbox environments API → build controller path', () => {
       deleteSecret: jest.fn(),
       getBuildStatus: jest.fn().mockResolvedValue({
         status: 'pending',
-        reason: DAYTONA_SNAPSHOT_NOT_STARTED_REASON,
+        reason: SANDBOX_BUILD_NOT_STARTED_REASON,
         metadata: null,
       }),
       build: jest.fn().mockResolvedValue({
@@ -125,7 +149,7 @@ describe('sandbox environments API → build controller path', () => {
       deleteSecret: jest.fn(),
       getBuildStatus: jest.fn().mockResolvedValue({
         status: 'pending',
-        reason: DAYTONA_SNAPSHOT_NOT_STARTED_REASON,
+        reason: SANDBOX_BUILD_NOT_STARTED_REASON,
         metadata: null,
       }),
       build: jest.fn().mockResolvedValue({
@@ -204,6 +228,186 @@ describe('sandbox environments API → build controller path', () => {
     });
     expect(active?.version.status).toBe('ready');
     expect(active?.version.manifest.image?.build_script).toBe('pip install pyjokes');
+  });
+
+  describe('GET /{name}/agents', () => {
+    async function createSharedEnvironment({
+      sandboxEnvironmentStore,
+    }: Pick<Awaited<ReturnType<typeof setup>>, 'sandboxEnvironmentStore'>) {
+      await sandboxEnvironmentStore.createEnvironment({
+        tenant_id: STANDALONE_REQUEST_CONTEXT.tenant_id,
+        name: NameSchema.parse('shared-env'),
+        description: '',
+        created_by_subject: { subject_id: 'u', subject_type: 'user', subject_display_name: 'U' },
+        synced_secrets: [],
+        buildVersion: () =>
+          Promise.resolve({
+            version: 1,
+            manifest: {
+              name: 'shared-env',
+              resources: { cpu: 1, memory: 1, disk: 3 },
+              type: 'daytona',
+              sandbox_provider: 'daytona',
+            },
+            status: 'ready',
+            status_reason: null,
+            external_ref: 'trueforge-shared-v1',
+            created_by_subject: { subject_id: 'u', subject_type: 'user', subject_display_name: 'U' },
+          }),
+      });
+    }
+
+    it('lists the agents that use the environment', async () => {
+      const ctx = await setup();
+      ctx.setAgentNames(['agent-a', 'agent-b']);
+      await createSharedEnvironment(ctx);
+
+      const response = await ctx.publicRouter.request('/shared-env/agents');
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ data: [{ name: 'agent-a' }, { name: 'agent-b' }], hidden_count: 0 });
+    });
+
+    it('names only agents the caller may read and counts the rest', async () => {
+      const ctx = await setup();
+      ctx.setAgentNames(['agent-a', 'agent-b', 'agent-c']);
+      ctx.setReadableAgentNames(['agent-b']);
+      ctx.setAuthorizer({
+        listAgentAccess: () => Promise.resolve({ kind: 'agent_external_ids', agent_external_ids: ['b'] }),
+        canAccessAgent: () => Promise.resolve(false),
+        getPermissions: () => Promise.reject(new Error('unused')),
+      });
+      await createSharedEnvironment(ctx);
+
+      const response = await ctx.publicRouter.request('/shared-env/agents');
+      expect(await response.json()).toEqual({ data: [{ name: 'agent-b' }], hidden_count: 2 });
+
+      const removal = await ctx.publicRouter.request('/shared-env', { method: 'DELETE' });
+      expect(removal.status).toBe(409);
+      expect(((await removal.json()) as { error: { message: string } }).error.message).toContain(
+        'agent-b and 2 agent(s) you cannot see',
+      );
+    });
+
+    it('returns 404 for an unknown environment', async () => {
+      const ctx = await setup();
+      const response = await ctx.publicRouter.request('/nope/agents');
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe('POST /{name}/rebuild', () => {
+    function mockProvider(build: jest.Mock) {
+      const provider = {
+        envSupported: true,
+        createSecret: jest.fn(),
+        updateSecret: jest.fn(),
+        deleteSecret: jest.fn(),
+        getBuildStatus: jest
+          .fn()
+          .mockResolvedValue({ status: 'pending', reason: SANDBOX_BUILD_NOT_STARTED_REASON, metadata: null }),
+        build,
+      };
+      jest.mocked(providerUtils.toSandboxProviderFromRecord).mockReturnValue(provider as never);
+      jest.mocked(providerUtils.toDaytonaSandboxProvider).mockReturnValue(provider as never);
+    }
+
+    async function createEnvironment(publicRouter: Awaited<ReturnType<typeof setup>>['publicRouter']) {
+      const response = await publicRouter.request('/', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ manifest: { name: 'broken-env', image: { type: 'build', build_script: 'exit 1' } } }),
+      });
+      expect(response.status).toBe(200);
+    }
+
+    async function failBuild({ buildRouter }: Pick<Awaited<ReturnType<typeof setup>>, 'buildRouter'>) {
+      const pending = (await (await buildRouter.request('/pending')).json()) as {
+        data: { environment_version_id: string }[];
+      };
+      const progress = await buildRouter.request('/progress', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ environment_version_id: pending.data[0]?.environment_version_id }),
+      });
+      expect(progress.status).toBe(204);
+    }
+
+    const readEnvironment = async (router: Awaited<ReturnType<typeof setup>>['publicRouter']) =>
+      (
+        (await (await router.request('/broken-env')).json()) as {
+          data: { status: string; build: { build_ref: string } };
+        }
+      ).data;
+
+    it('starts a new pending build with a new ref for a failed environment', async () => {
+      const ctx = await setup();
+      mockProvider(
+        jest.fn().mockResolvedValue({ status: 'failed', reason: 'pip: no matching distribution', metadata: null }),
+      );
+      await createEnvironment(ctx.publicRouter);
+      await failBuild(ctx);
+      const failed = await readEnvironment(ctx.publicRouter);
+      expect(failed.status).toBe('failed');
+
+      const response = await ctx.publicRouter.request('/broken-env/rebuild', { method: 'POST' });
+      expect(response.status).toBe(200);
+      const rebuilt = ((await response.json()) as { data: { status: string; build: { build_ref: string } } }).data;
+      expect(rebuilt.status).toBe('pending');
+      expect(rebuilt.build.build_ref).not.toBe(failed.build.build_ref);
+    });
+
+    it('answers 409 to a rebuild that read the failed version before another rebuild replaced it', async () => {
+      const ctx = await setup();
+      mockProvider(jest.fn().mockResolvedValue({ status: 'failed', reason: 'pip failed', metadata: null }));
+      await createEnvironment(ctx.publicRouter);
+      await failBuild(ctx);
+      const tenant_id = STANDALONE_REQUEST_CONTEXT.tenant_id;
+      const stale = await ctx.sandboxEnvironmentStore.getEnvironment({ tenant_id, name: 'broken-env' });
+      expect((await ctx.publicRouter.request('/broken-env/rebuild', { method: 'POST' })).status).toBe(200);
+      // The second rebuild still sees the failed version the first one replaced.
+      jest.spyOn(ctx.sandboxEnvironmentStore, 'getEnvironment').mockResolvedValueOnce(stale);
+
+      const response = await ctx.publicRouter.request('/broken-env/rebuild', { method: 'POST' });
+
+      expect(response.status).toBe(409);
+      const latest = await ctx.sandboxEnvironmentStore.getEnvironment({ tenant_id, name: 'broken-env' });
+      expect(latest?.version).toMatchObject({ version: 2, status: 'pending' });
+    });
+
+    it('answers 409 when a provider switch dropped secrets, so a rebuild cannot silently ship without them', async () => {
+      const ctx = await setup();
+      const reason =
+        'Secrets could not be created at the new sandbox provider; re-enter API_TOKEN and save the environment again.';
+      mockProvider(jest.fn().mockResolvedValue({ status: 'failed', reason, metadata: null }));
+      await createEnvironment(ctx.publicRouter);
+      await failBuild(ctx);
+
+      const response = await ctx.publicRouter.request('/broken-env/rebuild', { method: 'POST' });
+      expect(response.status).toBe(409);
+      expect(((await response.json()) as { error: { message: string } }).error.message).toBe(reason);
+      expect((await readEnvironment(ctx.publicRouter)).status).toBe('failed');
+    });
+
+    it('answers 409 unless the environment is failed', async () => {
+      const ctx = await setup();
+      await createEnvironment(ctx.publicRouter);
+      const response = await ctx.publicRouter.request('/broken-env/rebuild', { method: 'POST' });
+      expect(response.status).toBe(409);
+    });
+
+    it('answers 404 for an unknown environment', async () => {
+      const ctx = await setup();
+      const response = await ctx.publicRouter.request('/nope/rebuild', { method: 'POST' });
+      expect(response.status).toBe(404);
+    });
+
+    it('answers 403 without the permission to edit', async () => {
+      const ctx = await setup();
+      await createEnvironment(ctx.publicRouter);
+      ctx.setSubject('someone-else', []);
+      const response = await ctx.publicRouter.request('/broken-env/rebuild', { method: 'POST' });
+      expect(response.status).toBe(403);
+    });
   });
 
   it('rejects creating the reserved default name', async () => {
@@ -557,6 +761,69 @@ describe('sandbox environments API → build controller path', () => {
     expect(stored?.version.manifest).toMatchObject({ type: 'daytona', sandbox_provider: 'daytona' });
   });
 
+  it('stamps the microsandbox gateway, reports it only as build.gateway_url, and starts over on an env built at another gateway', async () => {
+    const { publicRouter, sandboxEnvironmentStore, sandboxProviderStore } = await setup();
+    const createSecret = jest.fn().mockResolvedValue({ id: 'secret-id' });
+    jest.mocked(providerUtils.toSandboxProviderFromRecord).mockReturnValue({
+      envSupported: true,
+      createSecret,
+      updateSecret: jest.fn(),
+      deleteSecret: jest.fn(),
+      getBuildStatus: jest.fn(),
+      build: jest.fn(),
+    } as never);
+    const useGateway = (gateway_url: string) =>
+      sandboxProviderStore.upsertSandboxProvider({
+        tenant_id: STANDALONE_REQUEST_CONTEXT.tenant_id,
+        manifest: {
+          type: 'microsandbox',
+          gateway_url,
+          auth: { api_key: 'msb-key' },
+          exec_timeout_ms: 60_000,
+          idle_timeout_minutes: 30,
+          max_duration_minutes: 240,
+        },
+      });
+    const write = (method: 'POST' | 'PUT', value: string) =>
+      publicRouter.request('/', {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          manifest: {
+            name: 'gw-env',
+            image: { type: 'build', build_script: 'pip install httpx' },
+            networking: { secrets: [{ env: 'API_TOKEN', value, hosts: ['api.example.com'] }] },
+          },
+        }),
+      });
+    const stored = () =>
+      sandboxEnvironmentStore.getEnvironment({ tenant_id: STANDALONE_REQUEST_CONTEXT.tenant_id, name: 'gw-env' });
+
+    await useGateway('https://gateway-a.example.com');
+    const created = await write('POST', 'secret-value');
+    expect(created.status).toBe(201);
+    const createdBody = (await created.json()) as {
+      data: { manifest: object; build: { provider_type: string; gateway_url: string | null } };
+    };
+    expect(createdBody.data.build).toMatchObject({
+      provider_type: 'microsandbox',
+      gateway_url: 'https://gateway-a.example.com',
+    });
+    expect(createdBody.data.manifest).not.toHaveProperty('gateway_url');
+    const onA = await stored();
+    expect(onA?.version.manifest).toMatchObject({ gateway_url: 'https://gateway-a.example.com' });
+
+    // The gateway moved without a rebase (e.g. the move skipped this env): its secret exists only at A.
+    await useGateway('https://gateway-b.example.com');
+    expect((await write('PUT', toRedactedSecretValue('secret-value'))).status).toBe(400);
+
+    expect((await write('PUT', 'secret-value')).status).toBe(200);
+    const onB = await stored();
+    expect(onB?.version.manifest).toMatchObject({ gateway_url: 'https://gateway-b.example.com' });
+    expect(onB?.version.external_ref).not.toBe(onA?.version.external_ref);
+    expect(createSecret).toHaveBeenCalledTimes(2);
+  });
+
   it('in TrueFoundry mode POST and PUT store type truefoundry with the backing sandbox_provider', async () => {
     jest.mocked(getTrueForgeAuthMode).mockReturnValue(TrueForgeAuthMode.TrueFoundry);
     jest.mocked(isTrueFoundryModeEnabled).mockReturnValue(true);
@@ -742,6 +1009,52 @@ describe('sandbox environments API → build controller path', () => {
       .where('environment_id', '=', kept.id)
       .execute();
     expect(secretRows).toEqual([{ external_secret_id: 'daytona-sec-1' }]);
+  });
+
+  it.each([
+    {
+      name: '401 as the auth message',
+      status: 401,
+      code: 'unauthorized',
+      message: 'Sandbox provider rejected the API key — check the credentials',
+    },
+    {
+      name: '400 validation as a fixed message with the code, never the gateway text',
+      status: 400,
+      code: 'validation',
+      message: 'Sandbox gateway rejected the request (validation)',
+    },
+  ])('maps a microsandbox secret sync $name to 422', async ({ status, code, message }) => {
+    const { publicRouter } = await setup();
+    const provider = {
+      envSupported: true,
+      createSecret: jest.fn().mockRejectedValue(
+        new MicrosandboxGatewayError(status, code, {
+          message: status === 400 ? 'hosts[0] is invalid' : undefined,
+          cause: undefined,
+        }),
+      ),
+      updateSecret: jest.fn(),
+      deleteSecret: jest.fn(),
+      getBuildStatus: jest.fn(),
+      build: jest.fn(),
+    } as never;
+    jest.mocked(providerUtils.toSandboxProviderFromRecord).mockReturnValue(provider);
+
+    const response = await publicRouter.request('/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        manifest: {
+          name: 'msb-secret-env',
+          image: { type: 'build', build_script: 'pip install httpx' },
+          networking: { secrets: [{ env: 'API_TOKEN', value: 'secret-value', hosts: ['api.example.com'] }] },
+        },
+      }),
+    });
+
+    expect(response.status).toBe(422);
+    expect(await response.text()).toBe(message);
   });
 
   it('refuses to edit or delete the reserved platform environment', async () => {

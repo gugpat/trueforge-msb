@@ -12,6 +12,7 @@ describe("SandboxEnvironmentsClient", () => {
         const rawResponseBody = {
             data: [
                 {
+                    build: { build_ref: "build_ref", gateway_url: null, provider_type: "daytona" },
                     created_at: "2024-01-15T09:30:00Z",
                     created_by_subject: {
                         subject_display_name: "subject_display_name",
@@ -44,6 +45,11 @@ describe("SandboxEnvironmentsClient", () => {
         const expected = {
             data: [
                 {
+                    build: {
+                        buildRef: "build_ref",
+                        gatewayUrl: null,
+                        providerType: "daytona",
+                    },
                     createdAt: new Date("2024-01-15T09:30:00.000Z"),
                     createdBySubject: {
                         subjectDisplayName: "subject_display_name",
@@ -126,6 +132,7 @@ describe("SandboxEnvironmentsClient", () => {
         const rawRequestBody = { manifest: { name: "name" } };
         const rawResponseBody = {
             data: {
+                build: { build_ref: "build_ref", gateway_url: "gateway_url", provider_type: "daytona" },
                 created_at: "2024-01-15T09:30:00Z",
                 created_by_subject: {
                     subject_display_name: "subject_display_name",
@@ -166,6 +173,11 @@ describe("SandboxEnvironmentsClient", () => {
         });
         expect(response).toEqual({
             data: {
+                build: {
+                    buildRef: "build_ref",
+                    gatewayUrl: "gateway_url",
+                    providerType: "daytona",
+                },
                 createdAt: new Date("2024-01-15T09:30:00.000Z"),
                 createdBySubject: {
                     subjectDisplayName: "subject_display_name",
@@ -346,6 +358,7 @@ describe("SandboxEnvironmentsClient", () => {
         const rawRequestBody = { manifest: { name: "name" } };
         const rawResponseBody = {
             data: {
+                build: { build_ref: "build_ref", gateway_url: "gateway_url", provider_type: "daytona" },
                 created_at: "2024-01-15T09:30:00Z",
                 created_by_subject: {
                     subject_display_name: "subject_display_name",
@@ -386,6 +399,11 @@ describe("SandboxEnvironmentsClient", () => {
         });
         expect(response).toEqual({
             data: {
+                build: {
+                    buildRef: "build_ref",
+                    gatewayUrl: "gateway_url",
+                    providerType: "daytona",
+                },
                 createdAt: new Date("2024-01-15T09:30:00.000Z"),
                 createdBySubject: {
                     subjectDisplayName: "subject_display_name",
@@ -590,6 +608,7 @@ describe("SandboxEnvironmentsClient", () => {
 
         const rawResponseBody = {
             data: {
+                build: { build_ref: "build_ref", gateway_url: "gateway_url", provider_type: "daytona" },
                 created_at: "2024-01-15T09:30:00Z",
                 created_by_subject: {
                     subject_display_name: "subject_display_name",
@@ -625,6 +644,11 @@ describe("SandboxEnvironmentsClient", () => {
         const response = await client.sandboxEnvironments.get("name");
         expect(response).toEqual({
             data: {
+                build: {
+                    buildRef: "build_ref",
+                    gatewayUrl: "gateway_url",
+                    providerType: "daytona",
+                },
                 createdAt: new Date("2024-01-15T09:30:00.000Z"),
                 createdBySubject: {
                     subjectDisplayName: "subject_display_name",
@@ -812,6 +836,7 @@ describe("SandboxEnvironmentsClient", () => {
         const rawRequestBody = {};
         const rawResponseBody = {
             data: {
+                build: { build_ref: "build_ref", gateway_url: "gateway_url", provider_type: "daytona" },
                 created_at: "2024-01-15T09:30:00Z",
                 created_by_subject: {
                     subject_display_name: "subject_display_name",
@@ -848,6 +873,11 @@ describe("SandboxEnvironmentsClient", () => {
         const response = await client.sandboxEnvironments.update("name");
         expect(response).toEqual({
             data: {
+                build: {
+                    buildRef: "build_ref",
+                    gatewayUrl: "gateway_url",
+                    providerType: "daytona",
+                },
                 createdAt: new Date("2024-01-15T09:30:00.000Z"),
                 createdBySubject: {
                     subjectDisplayName: "subject_display_name",
@@ -996,5 +1026,259 @@ describe("SandboxEnvironmentsClient", () => {
         await expect(async () => {
             return await client.sandboxEnvironments.update("name");
         }).rejects.toThrow(TrueForgeTypes.UnprocessableEntityError);
+    });
+
+    test("list_agents (1)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+
+        const rawResponseBody = { data: [{ name: "name" }], hidden_count: 1 };
+
+        server
+            .mockEndpoint()
+            .get("/api/v1/sandbox-environments/name/agents")
+            .respondWith()
+            .statusCode(200)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        const response = await client.sandboxEnvironments.listAgents("name");
+        expect(response).toEqual({
+            data: [
+                {
+                    name: "name",
+                },
+            ],
+            hiddenCount: 1,
+        });
+    });
+
+    test("list_agents (2)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+
+        const rawResponseBody = { error: { message: "message" } };
+
+        server
+            .mockEndpoint()
+            .get("/api/v1/sandbox-environments/name/agents")
+            .respondWith()
+            .statusCode(401)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.sandboxEnvironments.listAgents("name");
+        }).rejects.toThrow(TrueForgeTypes.UnauthorizedError);
+    });
+
+    test("list_agents (3)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+
+        const rawResponseBody = { error: { message: "message" } };
+
+        server
+            .mockEndpoint()
+            .get("/api/v1/sandbox-environments/name/agents")
+            .respondWith()
+            .statusCode(404)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.sandboxEnvironments.listAgents("name");
+        }).rejects.toThrow(TrueForgeTypes.NotFoundError);
+    });
+
+    test("rebuild (1)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+
+        const rawResponseBody = {
+            data: {
+                build: { build_ref: "build_ref", gateway_url: "gateway_url", provider_type: "daytona" },
+                created_at: "2024-01-15T09:30:00Z",
+                created_by_subject: {
+                    subject_display_name: "subject_display_name",
+                    subject_id: "subject_id",
+                    subject_type: "subject_type",
+                },
+                description: "description",
+                enabled: true,
+                id: "id",
+                is_default: true,
+                lifecycle_stage: "active",
+                manifest: {
+                    description: "description",
+                    environment_variables: { key: "value" },
+                    image: { build_script: "set -ex\npip install httpx\n", type: "build" },
+                    name: "name",
+                },
+                name: "name",
+                status: "pending",
+                status_reason: "status_reason",
+                updated_at: "2024-01-15T09:30:00Z",
+            },
+        };
+
+        server
+            .mockEndpoint()
+            .post("/api/v1/sandbox-environments/name/rebuild")
+            .respondWith()
+            .statusCode(200)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        const response = await client.sandboxEnvironments.rebuild("name");
+        expect(response).toEqual({
+            data: {
+                build: {
+                    buildRef: "build_ref",
+                    gatewayUrl: "gateway_url",
+                    providerType: "daytona",
+                },
+                createdAt: new Date("2024-01-15T09:30:00.000Z"),
+                createdBySubject: {
+                    subjectDisplayName: "subject_display_name",
+                    subjectId: "subject_id",
+                    subjectType: "subject_type",
+                },
+                description: "description",
+                enabled: true,
+                id: "id",
+                isDefault: true,
+                lifecycleStage: "active",
+                manifest: {
+                    description: "description",
+                    environmentVariables: {
+                        key: "value",
+                    },
+                    image: {
+                        buildScript: "set -ex\npip install httpx\n",
+                        type: "build",
+                    },
+                    name: "name",
+                },
+                name: "name",
+                status: "pending",
+                statusReason: "status_reason",
+                updatedAt: new Date("2024-01-15T09:30:00.000Z"),
+            },
+        });
+    });
+
+    test("rebuild (2)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+
+        const rawResponseBody = { error: { message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/api/v1/sandbox-environments/name/rebuild")
+            .respondWith()
+            .statusCode(401)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.sandboxEnvironments.rebuild("name");
+        }).rejects.toThrow(TrueForgeTypes.UnauthorizedError);
+    });
+
+    test("rebuild (3)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+
+        const rawResponseBody = { error: { message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/api/v1/sandbox-environments/name/rebuild")
+            .respondWith()
+            .statusCode(403)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.sandboxEnvironments.rebuild("name");
+        }).rejects.toThrow(TrueForgeTypes.ForbiddenError);
+    });
+
+    test("rebuild (4)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+
+        const rawResponseBody = { error: { message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/api/v1/sandbox-environments/name/rebuild")
+            .respondWith()
+            .statusCode(404)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.sandboxEnvironments.rebuild("name");
+        }).rejects.toThrow(TrueForgeTypes.NotFoundError);
+    });
+
+    test("rebuild (5)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+
+        const rawResponseBody = { error: { message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/api/v1/sandbox-environments/name/rebuild")
+            .respondWith()
+            .statusCode(409)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.sandboxEnvironments.rebuild("name");
+        }).rejects.toThrow(TrueForgeTypes.ConflictError);
+    });
+
+    test("rebuild (6)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+
+        const rawResponseBody = { error: { message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/api/v1/sandbox-environments/name/rebuild")
+            .respondWith()
+            .statusCode(422)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.sandboxEnvironments.rebuild("name");
+        }).rejects.toThrow(TrueForgeTypes.UnprocessableEntityError);
+    });
+
+    test("rebuild (7)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+
+        const rawResponseBody = { error: { message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/api/v1/sandbox-environments/name/rebuild")
+            .respondWith()
+            .statusCode(502)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.sandboxEnvironments.rebuild("name");
+        }).rejects.toThrow(TrueForgeTypes.BadGatewayError);
     });
 });

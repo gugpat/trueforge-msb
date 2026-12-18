@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "jest"],
+    "rootDir": ".",
+    "noEmit": true
+  },
+  "include": ["src/**/*", "tests/**/*", "jest.config.cjs", "jest.host.config.mjs", "jest.resolver.cjs"],
+  "exclude": ["node_modules", "dist"]
+}

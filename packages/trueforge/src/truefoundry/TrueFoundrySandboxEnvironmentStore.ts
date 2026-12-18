@@ -68,7 +68,7 @@ export class TrueFoundrySandboxEnvironmentStore<
       throw new Error('TrueFoundry Daytona sandbox provider is not configured');
     }
     const external_ref = provider.settings.snapshotName;
-    const identity = resolveSandboxEnvironmentIdentity(provider.type);
+    const identity = resolveSandboxEnvironmentIdentity({ type: provider.type });
     const store = this.#persistence;
 
     const existing = await store.getEnvironment({ tenant_id, name: RESERVED_SANDBOX_ENVIRONMENT_NAME }, transaction);
@@ -173,7 +173,10 @@ export class TrueFoundrySandboxEnvironmentStore<
     return this.#persistence.getDefaultEnvironment(input, transaction);
   }
 
-  async hasUsableEnvironment(input: { tenant_id: string }, transaction?: TTransaction): Promise<boolean> {
+  async hasUsableEnvironment(
+    input: { tenant_id: string; sandbox_provider?: string | undefined; gateway_url?: string | undefined },
+    transaction?: TTransaction,
+  ): Promise<boolean> {
     if (!this.#envSupported) {
       return false;
     }

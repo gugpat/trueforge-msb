@@ -44,11 +44,13 @@ if typing.TYPE_CHECKING:
     from .capabilities_data import CapabilitiesData
     from .catalog_custom_decision_model_provider import CatalogCustomDecisionModelProvider
     from .catalog_custom_model_provider import CatalogCustomModelProvider
+    from .catalog_daytona_sandbox_provider import CatalogDaytonaSandboxProvider
     from .catalog_decision_model import CatalogDecisionModel
     from .catalog_decision_model_provider import CatalogDecisionModelProvider
     from .catalog_mcp_server import CatalogMcpServer
     from .catalog_mcp_server_type import CatalogMcpServerType
     from .catalog_memory_provider import CatalogMemoryProvider
+    from .catalog_microsandbox_sandbox_provider import CatalogMicrosandboxSandboxProvider
     from .catalog_model import CatalogModel
     from .catalog_model_provider import CatalogModelProvider
     from .catalog_sandbox_provider import CatalogSandboxProvider
@@ -87,6 +89,7 @@ if typing.TYPE_CHECKING:
     from .cron_expression import CronExpression
     from .custom_decision_model import CustomDecisionModel
     from .custom_model_provider import CustomModelProvider
+    from .daytona_sandbox_provider import DaytonaSandboxProvider
     from .daytona_sandbox_provider_auth import DaytonaSandboxProviderAuth
     from .decision_model_auth import DecisionModelAuth
     from .decision_model_choice import DecisionModelChoice
@@ -157,6 +160,7 @@ if typing.TYPE_CHECKING:
     from .list_pending_sandbox_environment_versions_response import ListPendingSandboxEnvironmentVersionsResponse
     from .list_permissions_data import ListPermissionsData
     from .list_permissions_response import ListPermissionsResponse
+    from .list_sandbox_environment_agents_response import ListSandboxEnvironmentAgentsResponse
     from .list_sandbox_environments_response import ListSandboxEnvironmentsResponse
     from .list_schedule_runs_response import ListScheduleRunsResponse
     from .list_schedules_response import ListSchedulesResponse
@@ -196,6 +200,8 @@ if typing.TYPE_CHECKING:
     from .memory_configuration import MemoryConfiguration
     from .memory_provider_manifest import MemoryProviderManifest
     from .metrics_unit import MetricsUnit
+    from .microsandbox_sandbox_provider import MicrosandboxSandboxProvider
+    from .microsandbox_sandbox_provider_auth import MicrosandboxSandboxProviderAuth
     from .model import Model
     from .model_definition import ModelDefinition
     from .model_message_delta_event import ModelMessageDeltaEvent
@@ -235,8 +241,12 @@ if typing.TYPE_CHECKING:
     from .sandbox_config import SandboxConfig
     from .sandbox_created_event import SandboxCreatedEvent
     from .sandbox_environment import SandboxEnvironment
+    from .sandbox_environment_agent import SandboxEnvironmentAgent
+    from .sandbox_environment_build import SandboxEnvironmentBuild
+    from .sandbox_environment_build_provider_type import SandboxEnvironmentBuildProviderType
     from .sandbox_environment_image import SandboxEnvironmentImage
     from .sandbox_environment_lifecycle_stage import SandboxEnvironmentLifecycleStage
+    from .sandbox_environment_limits import SandboxEnvironmentLimits
     from .sandbox_environment_manifest import SandboxEnvironmentManifest
     from .sandbox_environment_manifest_request import SandboxEnvironmentManifestRequest
     from .sandbox_environment_networking import SandboxEnvironmentNetworking
@@ -244,7 +254,11 @@ if typing.TYPE_CHECKING:
     from .sandbox_environment_secret import SandboxEnvironmentSecret
     from .sandbox_environment_version_status import SandboxEnvironmentVersionStatus
     from .sandbox_environments_capability import SandboxEnvironmentsCapability
+    from .sandbox_provider_last_switch import SandboxProviderLastSwitch
     from .sandbox_provider_manifest import SandboxProviderManifest
+    from .sandbox_provider_switch_failure import SandboxProviderSwitchFailure
+    from .sandbox_provider_test_error_code import SandboxProviderTestErrorCode
+    from .sandbox_provider_test_result import SandboxProviderTestResult
     from .schedule import Schedule
     from .schedule_manifest import ScheduleManifest
     from .schedule_run import ScheduleRun
@@ -288,6 +302,7 @@ if typing.TYPE_CHECKING:
     from .skill_version import SkillVersion
     from .subject import Subject
     from .supported_auto_routing import SupportedAutoRouting
+    from .test_sandbox_provider_response import TestSandboxProviderResponse
     from .text_content import TextContent
     from .thread_context_compaction_finished_event import ThreadContextCompactionFinishedEvent
     from .thread_context_compaction_started_event import ThreadContextCompactionStartedEvent
@@ -333,6 +348,7 @@ if typing.TYPE_CHECKING:
     from .turn_user_event_message import TurnUserEventMessage
     from .unsupported_auto_routing import UnsupportedAutoRouting
     from .update_artifact_response import UpdateArtifactResponse
+    from .update_sandbox_provider_request import UpdateSandboxProviderRequest
     from .user import User
     from .user_mcp_auth_continue_event import UserMcpAuthContinueEvent
     from .user_mcp_auth_continue_input_event import UserMcpAuthContinueInputEvent
@@ -390,11 +406,13 @@ _dynamic_imports: typing.Dict[str, str] = {
     "CapabilitiesData": ".capabilities_data",
     "CatalogCustomDecisionModelProvider": ".catalog_custom_decision_model_provider",
     "CatalogCustomModelProvider": ".catalog_custom_model_provider",
+    "CatalogDaytonaSandboxProvider": ".catalog_daytona_sandbox_provider",
     "CatalogDecisionModel": ".catalog_decision_model",
     "CatalogDecisionModelProvider": ".catalog_decision_model_provider",
     "CatalogMcpServer": ".catalog_mcp_server",
     "CatalogMcpServerType": ".catalog_mcp_server_type",
     "CatalogMemoryProvider": ".catalog_memory_provider",
+    "CatalogMicrosandboxSandboxProvider": ".catalog_microsandbox_sandbox_provider",
     "CatalogModel": ".catalog_model",
     "CatalogModelProvider": ".catalog_model_provider",
     "CatalogSandboxProvider": ".catalog_sandbox_provider",
@@ -433,6 +451,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "CronExpression": ".cron_expression",
     "CustomDecisionModel": ".custom_decision_model",
     "CustomModelProvider": ".custom_model_provider",
+    "DaytonaSandboxProvider": ".daytona_sandbox_provider",
     "DaytonaSandboxProviderAuth": ".daytona_sandbox_provider_auth",
     "DecisionModelAuth": ".decision_model_auth",
     "DecisionModelChoice": ".decision_model_choice",
@@ -503,6 +522,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "ListPendingSandboxEnvironmentVersionsResponse": ".list_pending_sandbox_environment_versions_response",
     "ListPermissionsData": ".list_permissions_data",
     "ListPermissionsResponse": ".list_permissions_response",
+    "ListSandboxEnvironmentAgentsResponse": ".list_sandbox_environment_agents_response",
     "ListSandboxEnvironmentsResponse": ".list_sandbox_environments_response",
     "ListScheduleRunsResponse": ".list_schedule_runs_response",
     "ListSchedulesResponse": ".list_schedules_response",
@@ -542,6 +562,8 @@ _dynamic_imports: typing.Dict[str, str] = {
     "MemoryConfiguration": ".memory_configuration",
     "MemoryProviderManifest": ".memory_provider_manifest",
     "MetricsUnit": ".metrics_unit",
+    "MicrosandboxSandboxProvider": ".microsandbox_sandbox_provider",
+    "MicrosandboxSandboxProviderAuth": ".microsandbox_sandbox_provider_auth",
     "Model": ".model",
     "ModelDefinition": ".model_definition",
     "ModelMessageDeltaEvent": ".model_message_delta_event",
@@ -581,8 +603,12 @@ _dynamic_imports: typing.Dict[str, str] = {
     "SandboxConfig": ".sandbox_config",
     "SandboxCreatedEvent": ".sandbox_created_event",
     "SandboxEnvironment": ".sandbox_environment",
+    "SandboxEnvironmentAgent": ".sandbox_environment_agent",
+    "SandboxEnvironmentBuild": ".sandbox_environment_build",
+    "SandboxEnvironmentBuildProviderType": ".sandbox_environment_build_provider_type",
     "SandboxEnvironmentImage": ".sandbox_environment_image",
     "SandboxEnvironmentLifecycleStage": ".sandbox_environment_lifecycle_stage",
+    "SandboxEnvironmentLimits": ".sandbox_environment_limits",
     "SandboxEnvironmentManifest": ".sandbox_environment_manifest",
     "SandboxEnvironmentManifestRequest": ".sandbox_environment_manifest_request",
     "SandboxEnvironmentNetworking": ".sandbox_environment_networking",
@@ -590,7 +616,11 @@ _dynamic_imports: typing.Dict[str, str] = {
     "SandboxEnvironmentSecret": ".sandbox_environment_secret",
     "SandboxEnvironmentVersionStatus": ".sandbox_environment_version_status",
     "SandboxEnvironmentsCapability": ".sandbox_environments_capability",
+    "SandboxProviderLastSwitch": ".sandbox_provider_last_switch",
     "SandboxProviderManifest": ".sandbox_provider_manifest",
+    "SandboxProviderSwitchFailure": ".sandbox_provider_switch_failure",
+    "SandboxProviderTestErrorCode": ".sandbox_provider_test_error_code",
+    "SandboxProviderTestResult": ".sandbox_provider_test_result",
     "Schedule": ".schedule",
     "ScheduleManifest": ".schedule_manifest",
     "ScheduleRun": ".schedule_run",
@@ -634,6 +664,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "SkillVersion": ".skill_version",
     "Subject": ".subject",
     "SupportedAutoRouting": ".supported_auto_routing",
+    "TestSandboxProviderResponse": ".test_sandbox_provider_response",
     "TextContent": ".text_content",
     "ThreadContextCompactionFinishedEvent": ".thread_context_compaction_finished_event",
     "ThreadContextCompactionStartedEvent": ".thread_context_compaction_started_event",
@@ -679,6 +710,7 @@ _dynamic_imports: typing.Dict[str, str] = {
     "TurnUserEventMessage": ".turn_user_event_message",
     "UnsupportedAutoRouting": ".unsupported_auto_routing",
     "UpdateArtifactResponse": ".update_artifact_response",
+    "UpdateSandboxProviderRequest": ".update_sandbox_provider_request",
     "User": ".user",
     "UserMcpAuthContinueEvent": ".user_mcp_auth_continue_event",
     "UserMcpAuthContinueInputEvent": ".user_mcp_auth_continue_input_event",
@@ -760,11 +792,13 @@ __all__ = [
     "CapabilitiesData",
     "CatalogCustomDecisionModelProvider",
     "CatalogCustomModelProvider",
+    "CatalogDaytonaSandboxProvider",
     "CatalogDecisionModel",
     "CatalogDecisionModelProvider",
     "CatalogMcpServer",
     "CatalogMcpServerType",
     "CatalogMemoryProvider",
+    "CatalogMicrosandboxSandboxProvider",
     "CatalogModel",
     "CatalogModelProvider",
     "CatalogSandboxProvider",
@@ -803,6 +837,7 @@ __all__ = [
     "CronExpression",
     "CustomDecisionModel",
     "CustomModelProvider",
+    "DaytonaSandboxProvider",
     "DaytonaSandboxProviderAuth",
     "DecisionModelAuth",
     "DecisionModelChoice",
@@ -873,6 +908,7 @@ __all__ = [
     "ListPendingSandboxEnvironmentVersionsResponse",
     "ListPermissionsData",
     "ListPermissionsResponse",
+    "ListSandboxEnvironmentAgentsResponse",
     "ListSandboxEnvironmentsResponse",
     "ListScheduleRunsResponse",
     "ListSchedulesResponse",
@@ -912,6 +948,8 @@ __all__ = [
     "MemoryConfiguration",
     "MemoryProviderManifest",
     "MetricsUnit",
+    "MicrosandboxSandboxProvider",
+    "MicrosandboxSandboxProviderAuth",
     "Model",
     "ModelDefinition",
     "ModelMessageDeltaEvent",
@@ -951,8 +989,12 @@ __all__ = [
     "SandboxConfig",
     "SandboxCreatedEvent",
     "SandboxEnvironment",
+    "SandboxEnvironmentAgent",
+    "SandboxEnvironmentBuild",
+    "SandboxEnvironmentBuildProviderType",
     "SandboxEnvironmentImage",
     "SandboxEnvironmentLifecycleStage",
+    "SandboxEnvironmentLimits",
     "SandboxEnvironmentManifest",
     "SandboxEnvironmentManifestRequest",
     "SandboxEnvironmentNetworking",
@@ -960,7 +1002,11 @@ __all__ = [
     "SandboxEnvironmentSecret",
     "SandboxEnvironmentVersionStatus",
     "SandboxEnvironmentsCapability",
+    "SandboxProviderLastSwitch",
     "SandboxProviderManifest",
+    "SandboxProviderSwitchFailure",
+    "SandboxProviderTestErrorCode",
+    "SandboxProviderTestResult",
     "Schedule",
     "ScheduleManifest",
     "ScheduleRun",
@@ -1004,6 +1050,7 @@ __all__ = [
     "SkillVersion",
     "Subject",
     "SupportedAutoRouting",
+    "TestSandboxProviderResponse",
     "TextContent",
     "ThreadContextCompactionFinishedEvent",
     "ThreadContextCompactionStartedEvent",
@@ -1049,6 +1096,7 @@ __all__ = [
     "TurnUserEventMessage",
     "UnsupportedAutoRouting",
     "UpdateArtifactResponse",
+    "UpdateSandboxProviderRequest",
     "User",
     "UserMcpAuthContinueEvent",
     "UserMcpAuthContinueInputEvent",

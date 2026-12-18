@@ -1,0 +1,18 @@
+# Compose override for TrueForge with the msb-gateway: Node trusts the internal gateway CA.
+# Usage (in the checkout root, e.g. /opt/trueforge):
+#   docker compose -f docker-compose.yml -f deploy/pve/trueforge-msb.compose.override.yml up -d --build
+# Expects ./certs/msb-gateway-ca.crt (only ca.crt, never ca.key); create-trueforge-ct.sh --gateway-ca puts it there.
+# `server` calls the gateway; `controller` runs the same server code, so it gets the CA as well.
+x-msb-gateway-ca: &msb-gateway-ca
+  environment:
+    NODE_EXTRA_CA_CERTS: /etc/trueforge/msb-gateway-ca.crt
+    # The gateway sits on the LAN; without this a private gateway_url is refused once SSO is enabled.
+    SANDBOX_GATEWAY_ALLOW_PRIVATE_NETWORK: 'true'
+  volumes:
+    - ./certs/msb-gateway-ca.crt:/etc/trueforge/msb-gateway-ca.crt:ro
+
+services:
+  server:
+    <<: *msb-gateway-ca
+  controller:
+    <<: *msb-gateway-ca

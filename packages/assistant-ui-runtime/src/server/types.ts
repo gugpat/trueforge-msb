@@ -622,7 +622,7 @@ export interface AgentBuilderCapabilitiesResponse {
     sandbox: {
       enabled: boolean;
       /** Gates Environments chrome + environment pickers. Absent → treat as disabled. */
-      environments?: { enabled: boolean };
+      environments?: { enabled: boolean; limits?: SandboxEnvironmentLimits };
     };
     skill: { enabled: boolean; reason?: string };
     settings?: SettingsCapability;
@@ -955,6 +955,13 @@ export interface SandboxBase {
   name: string;
   catalogId: string;
   isConnected: boolean;
+  /** Outcome of the latest provider switch; `failed` lists environments that are still failed. */
+  lastSwitch?: SandboxProviderLastSwitch;
+}
+
+export interface SandboxProviderLastSwitch {
+  rebased: number;
+  failed: { environmentName: string; reason: string }[];
 }
 
 export interface CreateSandboxRequest {
@@ -971,11 +978,39 @@ export interface UpdateSandboxRequest {
   apiKey?: string;
 }
 
+/** Daytona lifecycle settings. `type` is the provider discriminator. */
+export interface DaytonaSandboxConfig {
+  type: 'daytona';
+  execTimeoutMs: number;
+  autoStopIntervalInMinutes: number;
+  autoArchiveIntervalInMinutes: number;
+  autoDeleteIntervalInMinutes: number;
+}
+
+/** Microsandbox gateway settings; `0` minutes means never. */
+export interface MicrosandboxSandboxConfig {
+  type: 'microsandbox';
+  gatewayUrl: string;
+  execTimeoutMs: number;
+  idleTimeoutMinutes: number;
+  maxDurationMinutes: number;
+}
+
+/** Per-provider settings that hosts attach to catalog rows, provider rows and write requests. */
+export type SandboxProviderConfig = DaytonaSandboxConfig | MicrosandboxSandboxConfig;
+
 /** Host-facing aliases (trueforge-ui public names). */
 export type SandboxProviderCatalogEntry = SandboxCatalogEntry;
 export type SandboxProviderBase = SandboxBase;
 export type CreateSandboxProviderRequest = CreateSandboxRequest;
 export type UpdateSandboxProviderRequest = UpdateSandboxRequest;
+
+/** Outcome of a connection test; `errorCode` is a stable code, never the provider's raw message. */
+export interface SandboxProviderTestResult {
+  reachable: boolean;
+  authOk: boolean;
+  errorCode?: 'unreachable' | 'key_rejected' | 'permission_denied' | 'invalid_tenant';
+}
 
 export interface SandboxCatalogServer<
   TProvider extends SandboxBase = SandboxBase,
@@ -988,6 +1023,8 @@ export interface SandboxCatalogServer<
   createSandboxProvider(req: TCreate): Promise<TProvider>;
   updateSandboxProvider(req: TUpdate): Promise<TProvider>;
   deleteSandboxProvider?(req: { id: string }): Promise<void>;
+  /** Tests without saving. A blank `apiKey` tests with the stored key. */
+  testSandboxProvider?(req: TUpdate): Promise<SandboxProviderTestResult>;
 }
 
 // ---------------------------------------------------------------------------
@@ -1447,6 +1484,14 @@ export interface SandboxEnvironmentManifest {
   networking?: SandboxEnvironmentNetworking;
 }
 
+/** Where the latest version was built; read-only. */
+export interface SandboxEnvironmentBuild {
+  providerType: 'daytona' | 'microsandbox' | 'truefoundry';
+  /** Set for microsandbox only. */
+  gatewayUrl: string | null;
+  buildRef: string;
+}
+
 export interface SandboxEnvironment {
   id: string;
   name: string;
@@ -1457,10 +1502,24 @@ export interface SandboxEnvironment {
   isDefault: boolean;
   status: SandboxEnvironmentStatus;
   statusReason: string | null;
+  build: SandboxEnvironmentBuild;
   manifest: SandboxEnvironmentManifest;
   createdBySubject: Subject;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SandboxEnvironmentAgents {
+  names: string[];
+  hiddenCount: number;
+}
+
+/** Server-side caps for environment resources; the form shows them as hints. */
+export interface SandboxEnvironmentLimits {
+  cpuMax: number;
+  memoryGibMax: number;
+  diskGibMax: number;
+  buildScriptMaxLength: number;
 }
 
 export type ListSandboxEnvironmentsParams = Pick<PageParams, 'limit' | 'pageToken'>;
@@ -1473,6 +1532,10 @@ export interface SandboxEnvironmentServer<TEnvironment extends SandboxEnvironmen
   createOrUpdateEnvironment(req: { manifest: SandboxEnvironmentManifest }): Promise<TEnvironment>;
   setEnvironmentEnabled(req: { name: string; enabled: boolean }): Promise<TEnvironment>;
   setDefaultEnvironment(req: { name: string }): Promise<TEnvironment>;
+  /** Starts a new build of a failed environment. */
+  rebuildEnvironment?(req: { name: string }): Promise<TEnvironment>;
+  /** Agents that reference the environment: the names the caller may read, plus a count of the rest. */
+  listEnvironmentAgents?(req: { name: string }): Promise<SandboxEnvironmentAgents>;
   deleteEnvironment(req: { name: string }): Promise<void>;
 }
 

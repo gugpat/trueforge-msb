@@ -1,0 +1,44 @@
+# Installation: deploy/pve/install-msb-gateway.sh (checkout, dependencies, this unit, /etc/msb-gateway/env,
+# /etc/msb-gateway/api_key, TLS files, msb-sandboxes-shutdown.service). The script replaces paths under /opt/msb-gateway with --checkout.
+[Unit]
+Description=msb-gateway (HTTP/WS gateway in front of microsandbox microVMs)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=msb-gateway
+Group=msb-gateway
+# docker is root-equivalent; deliberate, needed for docker build (see README, "Running as a systemd service").
+SupplementaryGroups=kvm docker
+# Non-secret MSB_GATEWAY_* settings. The API key is passed as a systemd credential (only the service reads it; it is in
+# no process environment, not even in child processes such as tsx's esbuild service or the microVMs).
+EnvironmentFile=/etc/msb-gateway/env
+LoadCredential=api_key:/etc/msb-gateway/api_key
+Environment=MSB_GATEWAY_API_KEY_FILE=%d/api_key
+# microsandbox home of the service user; secrets in the file store (no keyring without a session).
+Environment=HOME=/var/lib/msb-gateway-home
+Environment=MSB_HOME=/var/lib/msb-gateway-home/.microsandbox
+Environment=MSB_SECRET_STORE=file
+# No build step: tsx loads the TypeScript sources directly (see README).
+WorkingDirectory=/opt/msb-gateway/packages/msb-gateway
+ExecStart=/usr/bin/env node --import tsx /opt/msb-gateway/packages/msb-gateway/src/main.ts
+# Creates /var/lib/msb-gateway (owned by msb-gateway); MSB_GATEWAY_STATE_DB must point there.
+StateDirectory=msb-gateway
+ReadWritePaths=/var/lib/msb-gateway-home
+# microsandbox and docker save need a writable /tmp.
+PrivateTmp=yes
+# State DB, exec.log directories, build archives: owner only.
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+# Only the gateway process ends; running microVMs survive restarts and deploys.
+KillMode=process
+# Above MSB_GATEWAY_SHUTDOWN_TIMEOUT_SECONDS (25 s) so that an orderly shutdown is never cut off.
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

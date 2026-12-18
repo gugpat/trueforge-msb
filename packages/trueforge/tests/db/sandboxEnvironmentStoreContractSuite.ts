@@ -10,7 +10,10 @@ import {
   type SandboxEnvironmentWithVersion,
 } from '../../src/db/sandboxEnvironmentStore';
 import { NameSchema } from '../../src/schemas/common';
-import { StoredSandboxEnvironmentManifestSchema } from '../../src/schemas/sandboxEnvironment';
+import {
+  StoredSandboxEnvironmentManifestSchema,
+  type SandboxEnvironmentIdentity,
+} from '../../src/schemas/sandboxEnvironment';
 
 const TENANT = 'default';
 
@@ -23,6 +26,7 @@ const SUBJECT: Subject = {
 function createEnvironment<TTransaction>(
   store: ISandboxEnvironmentStore<TTransaction>,
   name: string,
+  identity: SandboxEnvironmentIdentity = { type: 'daytona', sandbox_provider: 'daytona' },
 ): Promise<SandboxEnvironmentWithVersion> {
   return store.createEnvironment({
     tenant_id: TENANT,
@@ -35,8 +39,7 @@ function createEnvironment<TTransaction>(
         version: (existing_version ?? 0) + 1,
         manifest: StoredSandboxEnvironmentManifestSchema.parse({
           name,
-          type: 'daytona',
-          sandbox_provider: 'daytona',
+          ...identity,
         }),
         status: 'pending',
         status_reason: null,
@@ -126,5 +129,32 @@ export function runSandboxEnvironmentStoreContractSuite<TTransaction>(
 
     await expect(store.getEnvironment({ tenant_id: TENANT, name: 'second-env' })).resolves.toBeUndefined();
     expect((await store.getDefaultEnvironment({ tenant_id: TENANT }))?.environment.name).toBe('first-env');
+  });
+
+  it('hasUsableEnvironment only counts active versions built for the given sandbox provider', async () => {
+    const store = getStore();
+    const created = await createEnvironment(store, 'first-env');
+    await store.markVersionReady({ environment_version_id: created.version.id });
+
+    await expect(store.hasUsableEnvironment({ tenant_id: TENANT })).resolves.toBe(true);
+    await expect(store.hasUsableEnvironment({ tenant_id: TENANT, sandbox_provider: 'daytona' })).resolves.toBe(true);
+    await expect(store.hasUsableEnvironment({ tenant_id: TENANT, sandbox_provider: 'microsandbox' })).resolves.toBe(
+      false,
+    );
+  });
+
+  it('hasUsableEnvironment does not count a microsandbox version built at another gateway', async () => {
+    const store = getStore();
+    const created = await createEnvironment(store, 'msb-env', {
+      type: 'microsandbox',
+      sandbox_provider: 'microsandbox',
+      gateway_url: 'https://gw-a.example.com',
+    });
+    await store.markVersionReady({ environment_version_id: created.version.id });
+    const usableAt = (gateway_url: string) =>
+      store.hasUsableEnvironment({ tenant_id: TENANT, sandbox_provider: 'microsandbox', gateway_url });
+
+    await expect(usableAt('https://GW-A.example.com/')).resolves.toBe(true);
+    await expect(usableAt('https://gw-b.example.com')).resolves.toBe(false);
   });
 }

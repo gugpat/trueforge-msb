@@ -1,0 +1,33 @@
+# On host shutdown or reboot, stops all gateway-owned sandboxes in order (guest sync) before Docker and the
+# network go down. Without this unit the host kills the VMs hard and recently written guest data is lost.
+# Installed by deploy/pve/install-msb-gateway.sh (replaces /opt/msb-gateway with --checkout).
+# Note: "systemctl stop" on this unit also stops all sandboxes.
+[Unit]
+Description=Stop msb-gateway sandboxes gracefully before host shutdown
+# Shutdown runs in reverse order: first msb-gateway, then this unit, then Docker and the network.
+After=network-online.target docker.service
+Wants=network-online.target
+Before=msb-gateway.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=msb-gateway
+Group=msb-gateway
+SupplementaryGroups=kvm
+Environment=HOME=/var/lib/msb-gateway-home
+Environment=MSB_HOME=/var/lib/msb-gateway-home/.microsandbox
+Environment=MSB_SECRET_STORE=file
+ExecStart=/bin/true
+ExecStop=/bin/bash /opt/msb-gateway/packages/msb-gateway/deploy/stop-sandboxes.sh
+# 20 s grace period plus hard stop, in parallel for all sandboxes.
+TimeoutStopSec=60
+ReadWritePaths=/var/lib/msb-gateway-home
+PrivateTmp=yes
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

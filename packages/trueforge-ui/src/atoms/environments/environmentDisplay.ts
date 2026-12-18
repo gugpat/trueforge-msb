@@ -1,5 +1,7 @@
 import type {
   SandboxEnvironment,
+  SandboxEnvironmentAgents,
+  SandboxEnvironmentBuild,
   SandboxEnvironmentManifest,
   SandboxEnvironmentNetworking,
 } from '../../server/types.js';
@@ -19,6 +21,26 @@ export function environmentUnavailableReason(env: Pick<SandboxEnvironment, 'stat
   if (env.status === 'pending') return 'Still building. Available once the build finishes.';
   if (env.status === 'failed') return 'The last build failed. Fix it under Manage Environments.';
   return undefined;
+}
+
+/** Names the caller may read, then a count of the agents they may not; empty when no agent uses the environment. */
+export function formatEnvironmentAgents({ names, hiddenCount }: SandboxEnvironmentAgents): string {
+  const parts = [
+    ...(names.length > 0 ? [names.join(', ')] : []),
+    ...(hiddenCount > 0 ? [`${String(hiddenCount)} you cannot see`] : []),
+  ];
+  return parts.join(' and ');
+}
+
+/** Where the build lives, e.g. `microsandbox @ gw.example:4444`; the gateway host tells apart builds on different gateways. */
+export function formatBuildLocation(build: SandboxEnvironmentBuild): string {
+  if (build.gatewayUrl === null) return build.providerType;
+  try {
+    return `${build.providerType} @ ${new URL(build.gatewayUrl).host}`;
+  } catch {
+    // A stored URL that no longer parses is still shown, so the operator can spot and fix it.
+    return `${build.providerType} @ ${build.gatewayUrl}`;
+  }
 }
 
 export function formatResourcesSummary(resources: SandboxEnvironmentManifest['resources']): string {

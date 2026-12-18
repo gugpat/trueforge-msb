@@ -14,19 +14,42 @@ import {
   type SandboxEnvironmentVersionStatus,
   type StoredSandboxEnvironmentManifest,
 } from '../../schemas/sandboxEnvironment';
+import { isSameGatewayUrl } from '../../utils/gatewayUrl';
 import { resolveStoredSecretValue, toRedactedSecretValue } from '../../utils/secretRedaction';
 
 /**
  * Stored identity for a tenant's sandbox provider. TrueFoundry mode always records
  * `type: 'truefoundry'` regardless of the provider backing it (e.g. Daytona).
  */
-export function resolveSandboxEnvironmentIdentity(
-  sandbox_provider: SandboxEnvironmentIdentity['sandbox_provider'],
-): SandboxEnvironmentIdentity {
+export function resolveSandboxEnvironmentIdentity(provider: {
+  type: SandboxEnvironmentIdentity['sandbox_provider'];
+  gateway_url?: string;
+}): SandboxEnvironmentIdentity {
   return {
-    type: isTrueFoundryModeEnabled() ? 'truefoundry' : sandbox_provider,
-    sandbox_provider,
+    type: isTrueFoundryModeEnabled() ? 'truefoundry' : provider.type,
+    sandbox_provider: provider.type,
+    ...(provider.type === 'microsandbox' && provider.gateway_url !== undefined
+      ? { gateway_url: provider.gateway_url }
+      : {}),
   };
+}
+
+/** The version was built for another provider or, for microsandbox, at another gateway. */
+export function isBuiltElsewhere({
+  manifest,
+  identity,
+}: {
+  manifest: StoredSandboxEnvironmentManifest;
+  identity: SandboxEnvironmentIdentity;
+}): boolean {
+  if (manifest.sandbox_provider !== identity.sandbox_provider) {
+    return true;
+  }
+  return (
+    manifest.gateway_url !== undefined &&
+    identity.gateway_url !== undefined &&
+    !isSameGatewayUrl({ left: manifest.gateway_url, right: identity.gateway_url })
+  );
 }
 
 export interface ManifestDiff {
@@ -39,7 +62,7 @@ export interface NextSandboxEnvironmentVersion {
   version: number;
   manifest: StoredSandboxEnvironmentManifest;
   status: SandboxEnvironmentVersionStatus;
-  status_reason: null;
+  status_reason: string | null;
   external_ref: string;
 }
 
@@ -108,11 +131,12 @@ export function toStoredManifest({
   manifest: SandboxEnvironmentManifest;
   identity: SandboxEnvironmentIdentity;
 }): StoredSandboxEnvironmentManifest {
-  return {
-    ...manifest,
-    type: identity.type,
-    sandbox_provider: identity.sandbox_provider,
-  };
+  // A rebased manifest may still carry the old gateway stamp; only the identity decides it.
+  const stored: StoredSandboxEnvironmentManifest = { ...manifest, ...identity };
+  if (identity.gateway_url === undefined) {
+    Reflect.deleteProperty(stored, 'gateway_url');
+  }
+  return stored;
 }
 
 export function diffManifest({
@@ -140,17 +164,21 @@ export function buildNextVersion({
   previous_external_ref,
   manifest,
   identity,
+  force_new_external_ref,
 }: {
   existing_version?: number;
   previous_manifest?: StoredSandboxEnvironmentManifest;
   previous_external_ref?: string;
   manifest: SandboxEnvironmentManifest;
   identity: SandboxEnvironmentIdentity;
+  /** A sandbox provider switch: the old ref names an artifact at the old provider. */
+  force_new_external_ref: boolean;
 }): NextSandboxEnvironmentVersion {
   const diff = diffManifest({ previous: previous_manifest, next: manifest });
   // Daytona bakes cpu/memory/disk into the snapshot; resource or build changes need a new ref.
   // Env vars / networking apply at create time and can reuse previous_external_ref.
-  const needs_snapshot = !previous_external_ref || diff.build_changed || diff.resources_changed;
+  const needs_snapshot =
+    force_new_external_ref || !previous_external_ref || diff.build_changed || diff.resources_changed;
 
   const resolved = resolveManifestSecrets({
     manifest,

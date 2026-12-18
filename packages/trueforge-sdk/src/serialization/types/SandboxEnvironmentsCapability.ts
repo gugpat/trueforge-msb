@@ -3,16 +3,19 @@
 import type * as TrueForge from "../../api/index.js";
 import * as core from "../../core/index.js";
 import type * as serializers from "../index.js";
+import { SandboxEnvironmentLimits } from "./SandboxEnvironmentLimits.js";
 
 export const SandboxEnvironmentsCapability: core.serialization.ObjectSchema<
     serializers.SandboxEnvironmentsCapability.Raw,
     TrueForge.SandboxEnvironmentsCapability
 > = core.serialization.object({
     enabled: core.serialization.boolean(),
+    limits: SandboxEnvironmentLimits,
 });
 
 export declare namespace SandboxEnvironmentsCapability {
     export interface Raw {
         enabled: boolean;
+        limits: SandboxEnvironmentLimits.Raw;
     }
 }

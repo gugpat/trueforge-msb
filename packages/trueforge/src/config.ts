@@ -895,6 +895,11 @@ export interface SharedServerConfiguration {
    * Env: `SANDBOX_FILE_MAX_BYTES_FOR_DOWNLOAD`. Default 20 MB (same as gateway).
    */
   SANDBOX_FILE_MAX_BYTES_FOR_DOWNLOAD: number;
+  /**
+   * Whether a microsandbox `gateway_url` may point at loopback, private or link-local addresses.
+   * Env: `SANDBOX_GATEWAY_ALLOW_PRIVATE_NETWORK`. Unset: allowed only in standalone (no-SSO) mode.
+   */
+  SANDBOX_GATEWAY_ALLOW_PRIVATE_NETWORK: boolean | undefined;
   /** Max CPU cores for a sandbox environment. Env: `SANDBOX_ENVIRONMENT_CPU_MAX`. Default 4. */
   SANDBOX_ENVIRONMENT_CPU_MAX: number;
   /** Max memory GiB for a sandbox environment. Env: `SANDBOX_ENVIRONMENT_MEMORY_GIB_MAX`. Default 8. */
@@ -1376,6 +1381,14 @@ const shared: SharedServerConfiguration = {
     raw: getEnv('SANDBOX_FILE_MAX_BYTES_FOR_DOWNLOAD'),
     defaultValue: 20_971_520,
   }),
+  SANDBOX_GATEWAY_ALLOW_PRIVATE_NETWORK:
+    getEnv('SANDBOX_GATEWAY_ALLOW_PRIVATE_NETWORK') === undefined
+      ? undefined
+      : parseBoolean({
+          envKey: 'SANDBOX_GATEWAY_ALLOW_PRIVATE_NETWORK',
+          raw: getEnv('SANDBOX_GATEWAY_ALLOW_PRIVATE_NETWORK'),
+          defaultValue: false,
+        }),
   SANDBOX_ENVIRONMENT_CPU_MAX: parsePositiveInt({
     envKey: 'SANDBOX_ENVIRONMENT_CPU_MAX',
     raw: getEnv('SANDBOX_ENVIRONMENT_CPU_MAX'),

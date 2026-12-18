@@ -3,11 +3,11 @@
  * Runs under jest against a fresh store per test (see backend test files).
  */
 import type { ISandboxProviderStore, UpsertSandboxProviderInput } from '../../src/db/sandboxProviderStore';
-import type { SandboxProviderManifest } from '../../src/schemas/sandboxProvider';
+import type { DaytonaSandboxProvider } from '../../src/schemas/sandboxProvider';
 
 const TENANT = 'default';
 
-function manifest(overrides: Partial<SandboxProviderManifest> = {}): SandboxProviderManifest {
+function manifest(overrides: Partial<DaytonaSandboxProvider> = {}): DaytonaSandboxProvider {
   return {
     type: 'daytona',
     auth: { api_key: 'dtn-test' },
@@ -60,6 +60,19 @@ export function runSandboxProviderStoreContractSuite(getStore: () => ISandboxPro
     expect(updated.manifest).toEqual(replacement);
     expect(updated.created_at).toBe(created.created_at);
     expect(Date.parse(updated.updated_at)).toBeGreaterThanOrEqual(Date.parse(created.updated_at));
+  });
+
+  it('setLastSwitch stores the switch result and a later upsert keeps it', async () => {
+    const store = getStore();
+    await store.upsertSandboxProvider(upsertInput());
+    expect((await store.getSandboxProvider(TENANT))?.last_switch).toBeUndefined();
+
+    const lastSwitch = { rebased: 2, failed: [{ environment_id: 'env-1', reason: 'secrets lost' }] };
+    await store.setLastSwitch({ tenant_id: TENANT, last_switch: lastSwitch });
+    expect((await store.getSandboxProvider(TENANT))?.last_switch).toEqual(lastSwitch);
+
+    await store.upsertSandboxProvider(upsertInput({ manifest: manifest({ exec_timeout_ms: 120000 }) }));
+    expect((await store.getSandboxProvider(TENANT))?.last_switch).toEqual(lastSwitch);
   });
 
   it('upsert is scoped to a single tenant', async () => {

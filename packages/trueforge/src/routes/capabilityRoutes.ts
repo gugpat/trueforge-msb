@@ -2,11 +2,21 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { RequestErrorResponseSchema } from '../schemas/errors';
 import { OpenApiTag } from './openapiTags';
 
+const SandboxEnvironmentLimitsSchema = z
+  .object({
+    cpu_max: z.number().describe('Maximum CPU cores per environment.'),
+    memory_gib_max: z.number().describe('Maximum memory in GiB per environment.'),
+    disk_gib_max: z.number().describe('Maximum disk in GiB per environment.'),
+    build_script_max_length: z.number().describe('Maximum characters in a build script.'),
+  })
+  .openapi('SandboxEnvironmentLimits');
+
 const SandboxEnvironmentsCapabilitySchema = z
   .object({
     enabled: z
       .boolean()
       .describe('Whether sandbox environments (snapshots / Environments UI) are available for this tenant.'),
+    limits: SandboxEnvironmentLimitsSchema,
   })
   .openapi('SandboxEnvironmentsCapability');
 

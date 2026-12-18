@@ -3,6 +3,7 @@
 import type * as TrueForge from "../index.js";
 
 export interface SandboxEnvironment {
+    build: TrueForge.SandboxEnvironmentBuild;
     /** ISO-8601 create time. */
     createdAt: Date;
     createdBySubject: TrueForge.Subject;

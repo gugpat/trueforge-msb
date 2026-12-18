@@ -6,6 +6,7 @@ import type {
   ListResult,
   ListSandboxEnvironmentsParams,
   SandboxEnvironment,
+  SandboxEnvironmentAgents,
   SandboxEnvironmentManifest,
   SandboxEnvironmentServer,
 } from '../../../server/types.js';
@@ -122,6 +123,7 @@ function toUiEnvironment(wire: TrueForgeApi.SandboxEnvironment): SandboxEnvironm
     isDefault: wire.isDefault,
     status: wire.status,
     statusReason: wire.statusReason,
+    build: { providerType: wire.build.providerType, gatewayUrl: wire.build.gatewayUrl, buildRef: wire.build.buildRef },
     manifest: toUiManifest(wire.manifest),
     createdBySubject: wire.createdBySubject,
     createdAt: toIsoInstant(wire.createdAt),
@@ -169,6 +171,16 @@ export function createSandboxEnvironmentServer(options: { client: TrueForge }): 
     async setDefaultEnvironment({ name }): Promise<SandboxEnvironment> {
       const { data } = await client.sandboxEnvironments.update(name, { isDefault: true });
       return toUiEnvironment(data);
+    },
+
+    async rebuildEnvironment({ name }): Promise<SandboxEnvironment> {
+      const { data } = await client.sandboxEnvironments.rebuild(name);
+      return toUiEnvironment(data);
+    },
+
+    async listEnvironmentAgents({ name }): Promise<SandboxEnvironmentAgents> {
+      const { data, hiddenCount } = await client.sandboxEnvironments.listAgents(name);
+      return { names: data.map(agent => agent.name), hiddenCount };
     },
 
     async deleteEnvironment({ name }): Promise<void> {

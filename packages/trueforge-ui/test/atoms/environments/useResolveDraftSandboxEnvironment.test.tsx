@@ -27,6 +27,7 @@ const readyEnv: SandboxEnvironment = {
   enabled: true,
   isDefault: false,
   statusReason: null,
+  build: { providerType: 'daytona' as const, gatewayUrl: null, buildRef: 'trueforge-test' },
   manifest: { name: 'python-data', description: 'Python' },
   createdBySubject: { subjectId: 'user-1', subjectType: 'user', subjectDisplayName: 'alice' },
   createdAt: '2024-01-01T00:00:00.000Z',

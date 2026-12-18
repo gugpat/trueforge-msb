@@ -7,3 +7,7 @@ providers:
     auto_stop_interval_in_minutes: 5
     auto_archive_interval_in_minutes: 60
     auto_delete_interval_in_minutes: 7200
+  - type: microsandbox
+    exec_timeout_ms: 120000
+    idle_timeout_minutes: 30
+    max_duration_minutes: 1440

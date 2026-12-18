@@ -2,7 +2,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { Logger } from 'winston';
 import { areCatalogSettingsAvailable, hasAdminRole, type ResolveRequestContext } from '../auth/identity';
-import { artifactsCapabilityForTenant } from '../config';
+import configuration, { artifactsCapabilityForTenant, isTrueFoundryModeEnabled } from '../config';
 import {
   getAutoModelRoutingForTenant,
   isMemoryEnabledForTenant,
@@ -12,6 +12,7 @@ import {
 import type { IMemoryProviderStore } from '../db/memoryProviderStore';
 import type { IModelProviderStore } from '../db/modelProviderStore';
 import type { ISandboxEnvironmentStore } from '../db/sandboxEnvironmentStore';
+import type { ISandboxProviderStore } from '../db/sandboxProviderStore';
 import type { WithTransaction } from '../db/transaction';
 import type { IUserStore } from '../db/userStore';
 import type { IWebSearchProviderStore } from '../db/webSearchProviderStore';
@@ -25,15 +26,39 @@ import {
 import { canRouteEveryCategory, listAutoCandidateModels } from '../runtime/autoModelRouting';
 import type { ResolveModelRouting } from '../runtime/modelRouting';
 import { sandboxEnvironmentsEnabled } from '../sandbox/environment/support';
+import { isBuiltElsewhere, resolveSandboxEnvironmentIdentity } from '../sandbox/environment/version';
 import { isLocalSandboxFallbackEnabled } from '../sandbox/localRuntime';
-import type { SandboxEnvironmentVersionStatus } from '../schemas/sandboxEnvironment';
+import type { SandboxEnvironmentIdentity, SandboxEnvironmentVersionStatus } from '../schemas/sandboxEnvironment';
 import { hasTrueFoundrySandboxProviderConfig } from '../truefoundry/resolveTrueFoundrySandboxProviderConfig';
 import { hasConfiguredWebSearchProvider } from '../websearch/providers';
 
 /**
- * Why skills are unavailable, keyed off the default sandbox environment status.
- * `pending` is transient (retry); everything else (missing / failed) reads as not configured.
+ * Status that explains why the default environment is unusable. A version built for a provider the
+ * tenant switched away from is being rebuilt (`pending`), unless the rebuild already wrote a newer
+ * version that failed.
  */
+async function defaultEnvironmentStatus({
+  store,
+  tenant_id,
+  identity,
+}: {
+  store: ISandboxEnvironmentStore;
+  tenant_id: string;
+  identity: SandboxEnvironmentIdentity | undefined;
+}): Promise<SandboxEnvironmentVersionStatus | undefined> {
+  const loaded = await store.getDefaultEnvironment({ tenant_id });
+  if (loaded === undefined) {
+    return undefined;
+  }
+  if (identity !== undefined && isBuiltElsewhere({ manifest: loaded.version.manifest, identity })) {
+    const latest = await store.getEnvironment({ tenant_id, name: loaded.environment.name });
+    return latest?.version.status === 'failed' && !isBuiltElsewhere({ manifest: latest.version.manifest, identity })
+      ? 'failed'
+      : 'pending';
+  }
+  return loaded.version.status;
+}
+
 function skillDisabledReason(status: SandboxEnvironmentVersionStatus | undefined): string {
   if (status === 'pending') {
     return 'Skills run in a sandbox whose image is still being prepared — retry shortly.';
@@ -135,6 +160,7 @@ async function autoCapability({
 
 export function createCapabilitiesRouter<TTransaction>(deps: {
   sandboxEnvironmentStore: ISandboxEnvironmentStore<TTransaction>;
+  sandboxProviderStore: ISandboxProviderStore<TTransaction>;
   webSearchProviderStore: IWebSearchProviderStore<TTransaction>;
   configurationStore: IConfigurationStore;
   memoryProviderStore: IMemoryProviderStore<TTransaction>;
@@ -148,19 +174,33 @@ export function createCapabilitiesRouter<TTransaction>(deps: {
   const router = new OpenAPIHono();
   router.openapi(getCapabilitiesRoute, async c => {
     const requestContext = deps.resolveRequestContext(c);
-    // Shared TFY provider (incl. on-prem with no env tip), any enabled ready env, or local fallback.
+    // Shared TFY provider (incl. on-prem with no env tip), any enabled ready env built for the
+    // configured provider, or local fallback.
     // hasTrueFoundrySandboxProviderConfig never throws — incomplete TFY settings stay "disabled".
+    const sandboxFallback = hasTrueFoundrySandboxProviderConfig() || isLocalSandboxFallbackEnabled();
+    // TFY mode never switches providers, and its provider store throws on incomplete settings.
+    const sandboxProvider =
+      sandboxFallback || isTrueFoundryModeEnabled()
+        ? undefined
+        : (await deps.sandboxProviderStore.getSandboxProvider(requestContext.tenant_id))?.manifest;
+    const identity = sandboxProvider && resolveSandboxEnvironmentIdentity(sandboxProvider);
     const sandboxEnabled =
-      hasTrueFoundrySandboxProviderConfig() ||
-      isLocalSandboxFallbackEnabled() ||
-      (await deps.sandboxEnvironmentStore.hasUsableEnvironment({ tenant_id: requestContext.tenant_id }));
+      sandboxFallback ||
+      (await deps.sandboxEnvironmentStore.hasUsableEnvironment({
+        tenant_id: requestContext.tenant_id,
+        sandbox_provider: identity?.sandbox_provider,
+        gateway_url: identity?.gateway_url,
+      }));
     // Only read the default row on the disabled path, where its status turns "not configured"
     // into the more useful "still being prepared".
     const skillDisabled = sandboxEnabled
       ? undefined
       : skillDisabledReason(
-          (await deps.sandboxEnvironmentStore.getDefaultEnvironment({ tenant_id: requestContext.tenant_id }))?.version
-            .status,
+          await defaultEnvironmentStatus({
+            store: deps.sandboxEnvironmentStore,
+            tenant_id: requestContext.tenant_id,
+            identity,
+          }),
         );
     const [hasProvider, tenantAllowsWebSearch, tenantAllowsMemory, hasMemoryProvider, auto] = await Promise.all([
       hasConfiguredWebSearchProvider({
@@ -221,7 +261,15 @@ export function createCapabilitiesRouter<TTransaction>(deps: {
         data: {
           sandbox: {
             enabled: sandboxEnabled,
-            environments: { enabled: sandboxEnvironmentsEnabled() },
+            environments: {
+              enabled: sandboxEnvironmentsEnabled(),
+              limits: {
+                cpu_max: configuration.SANDBOX_ENVIRONMENT_CPU_MAX,
+                memory_gib_max: configuration.SANDBOX_ENVIRONMENT_MEMORY_GIB_MAX,
+                disk_gib_max: configuration.SANDBOX_ENVIRONMENT_DISK_GIB_MAX,
+                build_script_max_length: configuration.SANDBOX_ENVIRONMENT_BUILD_SCRIPT_MAX_LENGTH,
+              },
+            },
           },
           skill: skillDisabled === undefined ? { enabled: true } : { enabled: false, reason: skillDisabled },
           settings: settingsCapability({

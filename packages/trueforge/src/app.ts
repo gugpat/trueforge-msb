@@ -419,6 +419,7 @@ export function createServerApp<TTransaction>(deps: ServerDeps<TTransaction>) {
     withAuth(
       createCapabilitiesRouter({
         sandboxEnvironmentStore: deps.sandboxEnvironmentStore,
+        sandboxProviderStore: deps.sandboxProviderStore,
         webSearchProviderStore: deps.webSearchProviderStore,
         configurationStore: deps.configurationStore,
         memoryProviderStore: deps.memoryProviderStore,
@@ -520,6 +521,7 @@ export function createServerApp<TTransaction>(deps: ServerDeps<TTransaction>) {
     withAuth(
       createSandboxEnvironmentsRouter({
         sandboxEnvironmentStore: deps.sandboxEnvironmentStore,
+        authorizer: deps.authorizer,
         resolveAgentStore: resolveHttpAgentStore,
         sandboxProviderStore: deps.sandboxProviderStore,
         resolveRequestContext,

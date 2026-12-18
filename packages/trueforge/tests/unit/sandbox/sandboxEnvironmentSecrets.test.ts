@@ -2,12 +2,14 @@ import { DaytonaError } from '@daytona/sdk';
 import { createLogger } from 'winston';
 import { createSandboxEnvironmentBuildRouter } from '../../../src/apis/sandboxEnvironmentBuild';
 import { createSandboxEnvironmentsRouter } from '../../../src/apis/sandboxEnvironments';
+import { TrueForgeAuthorizer } from '../../../src/auth/authorizer';
 import { STANDALONE_REQUEST_CONTEXT } from '../../../src/auth/identity';
 import { migrateSqliteToLatest } from '../../../src/db/migrateSqlite';
 import { createSqliteDb } from '../../../src/db/sqlite/client';
 import { SqliteSandboxEnvironmentStore } from '../../../src/db/sqlite/sandbox-environment-store/SqliteSandboxEnvironmentStore';
 import { SqliteSandboxProviderStore } from '../../../src/db/sqlite/sandbox-provider-store/SqliteSandboxProviderStore';
 import { resolveSandboxEnvironment } from '../../../src/runtime/sessionResources';
+import { resolveSandboxEnvironmentIdentity } from '../../../src/sandbox/environment/version';
 import * as providerUtils from '../../../src/sandbox/providerUtils';
 import { SECRET_REDACTION } from '../../../src/utils/secretRedaction';
 import { mountWithErrorHandler } from '../mountWithErrorHandler';
@@ -47,6 +49,7 @@ describe('sandbox environment secrets', () => {
     const publicRouter = mountWithErrorHandler(
       createSandboxEnvironmentsRouter({
         sandboxEnvironmentStore,
+        authorizer: new TrueForgeAuthorizer(),
         resolveAgentStore: () => ({ listAgentNamesUsingSandboxEnvironment: jest.fn().mockResolvedValue([]) }) as never,
         sandboxProviderStore,
         resolveRequestContext: () => STANDALONE_REQUEST_CONTEXT,
@@ -164,6 +167,7 @@ describe('sandbox environment secrets', () => {
     const environment = await resolveSandboxEnvironment({
       tenant_id: STANDALONE_REQUEST_CONTEXT.tenant_id,
       name: 'secret-env',
+      identity: resolveSandboxEnvironmentIdentity({ type: 'daytona' }),
       sandboxEnvironmentStore,
     });
     expect(environment?.mounted_secrets).toEqual({

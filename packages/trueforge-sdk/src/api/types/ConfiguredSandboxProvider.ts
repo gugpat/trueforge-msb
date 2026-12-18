@@ -3,5 +3,6 @@
 import type * as TrueForge from "../index.js";
 
 export interface ConfiguredSandboxProvider {
+    lastSwitch?: TrueForge.SandboxProviderLastSwitch;
     manifest: TrueForge.SandboxProviderManifest;
 }

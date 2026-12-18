@@ -44,6 +44,7 @@ export async function ensureReservedSandboxEnvironment<TTransaction>({
             ...(existing_external_ref ? { previous_external_ref: existing_external_ref } : {}),
             manifest: reservedSandboxEnvironmentStoredManifest(identity),
             identity,
+            force_new_external_ref: false,
           }),
           created_by_subject,
         }),

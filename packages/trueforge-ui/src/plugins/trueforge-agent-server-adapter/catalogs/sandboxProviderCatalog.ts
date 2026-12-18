@@ -3,11 +3,8 @@
  * `/api/v1/settings/sandbox-providers` (singleton upsert, no delete).
  *
  * UI: multi-row providers with `id` / `catalogId` / `name` / flat `apiKey`.
- * Harness: one Daytona provider per tenant; catalog YAML has no name — synthetic
- * identity uses `type` (`daytona`) as id/catalogId and display name `Daytona`.
- *
- * Daytona lifecycle fields live here as a host extension of the generic sandbox
- * port types (identity + credentials only).
+ * Harness: one provider per tenant (Daytona or microsandbox); catalog YAML has no
+ * name — synthetic identity uses `type` as id/catalogId and a display name per type.
  */
 import type { TrueForge } from '@truefoundry/trueforge-sdk';
 import { TrueForgeApi } from '@truefoundry/trueforge-sdk';
@@ -16,60 +13,78 @@ import type {
   SandboxCatalogServer,
   SandboxProviderBase,
   SandboxProviderCatalogEntry,
+  SandboxProviderConfig,
   UpdateSandboxProviderRequest,
 } from '../../../server/types.js';
 
-/** Daytona-only sandbox lifecycle settings. Not on the generic sandbox port. */
-export interface DaytonaSandboxConfig {
-  execTimeoutMs: number;
-  autoStopIntervalInMinutes: number;
-  autoArchiveIntervalInMinutes: number;
-  autoDeleteIntervalInMinutes: number;
-}
+export type UiSandboxProvider = SandboxProviderBase & SandboxProviderConfig;
+export type UiSandboxProviderCatalogEntry = SandboxProviderCatalogEntry & SandboxProviderConfig;
+export type UiCreateSandboxProviderRequest = CreateSandboxProviderRequest & SandboxProviderConfig;
+export type UiUpdateSandboxProviderRequest = UpdateSandboxProviderRequest & SandboxProviderConfig;
 
-export type UiSandboxProvider = SandboxProviderBase & DaytonaSandboxConfig;
-export type UiSandboxProviderCatalogEntry = SandboxProviderCatalogEntry & DaytonaSandboxConfig;
-export type UiCreateSandboxProviderRequest = CreateSandboxProviderRequest & DaytonaSandboxConfig;
-export type UiUpdateSandboxProviderRequest = UpdateSandboxProviderRequest & DaytonaSandboxConfig;
-
-export type DaytonaSandboxCatalogServer = SandboxCatalogServer<
+export type SandboxProviderCatalogServer = SandboxCatalogServer<
   UiSandboxProvider,
   UiSandboxProviderCatalogEntry,
   UiCreateSandboxProviderRequest,
   UiUpdateSandboxProviderRequest
 >;
 
-const DAYTONA_TYPE = 'daytona';
 const DAYTONA_DISPLAY_NAME = 'Daytona';
 
 function displayNameForType(type: string): string {
-  if (type === DAYTONA_TYPE) {
+  if (type === 'daytona') {
     return DAYTONA_DISPLAY_NAME;
   }
   return type;
 }
 
-export function isDaytonaSandboxConfig(value: object): value is DaytonaSandboxConfig {
-  return (
-    'execTimeoutMs' in value &&
-    typeof value.execTimeoutMs === 'number' &&
-    'autoStopIntervalInMinutes' in value &&
-    typeof value.autoStopIntervalInMinutes === 'number' &&
-    'autoArchiveIntervalInMinutes' in value &&
-    typeof value.autoArchiveIntervalInMinutes === 'number' &&
-    'autoDeleteIntervalInMinutes' in value &&
-    typeof value.autoDeleteIntervalInMinutes === 'number'
-  );
+/** The settings form receives rows typed as the generic port; this narrows them to a known provider config. */
+export function isSandboxProviderConfig(value: object): value is SandboxProviderConfig {
+  if (!('type' in value) || !('execTimeoutMs' in value) || typeof value.execTimeoutMs !== 'number') {
+    return false;
+  }
+  if (value.type === 'daytona') {
+    return (
+      'autoStopIntervalInMinutes' in value &&
+      typeof value.autoStopIntervalInMinutes === 'number' &&
+      'autoArchiveIntervalInMinutes' in value &&
+      typeof value.autoArchiveIntervalInMinutes === 'number' &&
+      'autoDeleteIntervalInMinutes' in value &&
+      typeof value.autoDeleteIntervalInMinutes === 'number'
+    );
+  }
+  if (value.type === 'microsandbox') {
+    return (
+      'gatewayUrl' in value &&
+      typeof value.gatewayUrl === 'string' &&
+      'idleTimeoutMinutes' in value &&
+      typeof value.idleTimeoutMinutes === 'number' &&
+      'maxDurationMinutes' in value &&
+      typeof value.maxDurationMinutes === 'number'
+    );
+  }
+  return false;
 }
 
+/** Catalog rows carry no `gatewayUrl`; `gatewayUrl` is only present on configured manifests. */
 export function configFromHarness(
-  provider: TrueForgeApi.CatalogSandboxProvider | TrueForgeApi.SandboxProviderManifest,
-): DaytonaSandboxConfig {
+  provider: TrueForgeApi.SandboxProviderManifest | TrueForgeApi.CatalogSandboxProvider,
+): SandboxProviderConfig {
+  if (provider.type === 'daytona') {
+    return {
+      type: 'daytona',
+      execTimeoutMs: provider.execTimeoutMs,
+      autoStopIntervalInMinutes: provider.autoStopIntervalInMinutes,
+      autoArchiveIntervalInMinutes: provider.autoArchiveIntervalInMinutes,
+      autoDeleteIntervalInMinutes: provider.autoDeleteIntervalInMinutes,
+    };
+  }
   return {
+    type: 'microsandbox',
+    gatewayUrl: 'gatewayUrl' in provider ? provider.gatewayUrl : '',
     execTimeoutMs: provider.execTimeoutMs,
-    autoStopIntervalInMinutes: provider.autoStopIntervalInMinutes,
-    autoArchiveIntervalInMinutes: provider.autoArchiveIntervalInMinutes,
-    autoDeleteIntervalInMinutes: provider.autoDeleteIntervalInMinutes,
+    idleTimeoutMinutes: provider.idleTimeoutMinutes,
+    maxDurationMinutes: provider.maxDurationMinutes,
   };
 }
 
@@ -77,17 +92,20 @@ export function toUiCatalogEntry(provider: TrueForgeApi.CatalogSandboxProvider):
   return {
     id: provider.type,
     name: displayNameForType(provider.type),
-    type: provider.type,
     ...configFromHarness(provider),
   };
 }
 
-export function toUiSandboxProvider(provider: TrueForgeApi.SandboxProviderManifest): UiSandboxProvider {
+export function toUiSandboxProvider(
+  provider: TrueForgeApi.SandboxProviderManifest,
+  lastSwitch?: TrueForgeApi.SandboxProviderLastSwitch,
+): UiSandboxProvider {
   return {
     id: provider.type,
     name: displayNameForType(provider.type),
     catalogId: provider.type,
     isConnected: true,
+    ...(lastSwitch ? { lastSwitch } : {}),
     ...configFromHarness(provider),
   };
 }
@@ -110,26 +128,37 @@ export function filterUiSandboxProviders({
 }
 
 export function toHarnessManifest(
-  req: {
-    type: string;
-    apiKey: string;
-  } & DaytonaSandboxConfig,
+  req: SandboxProviderConfig & { apiKey: string },
 ): TrueForgeApi.SandboxProviderManifest {
-  if (req.type !== DAYTONA_TYPE) {
-    throw new Error(`Unsupported sandbox provider type: ${req.type}`);
+  switch (req.type) {
+    case 'daytona':
+      return {
+        type: 'daytona',
+        execTimeoutMs: req.execTimeoutMs,
+        autoStopIntervalInMinutes: req.autoStopIntervalInMinutes,
+        autoArchiveIntervalInMinutes: req.autoArchiveIntervalInMinutes,
+        autoDeleteIntervalInMinutes: req.autoDeleteIntervalInMinutes,
+        auth: { apiKey: req.apiKey },
+      };
+    case 'microsandbox':
+      return {
+        type: 'microsandbox',
+        gatewayUrl: req.gatewayUrl,
+        execTimeoutMs: req.execTimeoutMs,
+        idleTimeoutMinutes: req.idleTimeoutMinutes,
+        maxDurationMinutes: req.maxDurationMinutes,
+        auth: { apiKey: req.apiKey },
+      };
+    default: {
+      // Hosts that bypass the union at runtime (untyped callers) still get a clear failure.
+      const unsupported: { type: string } = req;
+      throw new Error(`Unsupported sandbox provider type: ${unsupported.type}`);
+    }
   }
-  return {
-    type: DAYTONA_TYPE,
-    execTimeoutMs: req.execTimeoutMs,
-    autoStopIntervalInMinutes: req.autoStopIntervalInMinutes,
-    autoArchiveIntervalInMinutes: req.autoArchiveIntervalInMinutes,
-    autoDeleteIntervalInMinutes: req.autoDeleteIntervalInMinutes,
-    auth: { apiKey: req.apiKey },
-  };
 }
 
 /** Settings sandbox-catalog port for `createTrueForgeServer`. Delete omitted (no BE route). */
-export function createSandboxProviderCatalog(client: TrueForge): DaytonaSandboxCatalogServer {
+export function createSandboxProviderCatalog(client: TrueForge): SandboxProviderCatalogServer {
   async function resolveApiKey(apiKey: string | undefined): Promise<string> {
     const trimmed = apiKey?.trim();
     if (trimmed !== undefined && trimmed !== '') {
@@ -148,7 +177,7 @@ export function createSandboxProviderCatalog(client: TrueForge): DaytonaSandboxC
       let providers: UiSandboxProvider[];
       try {
         const body = await client.settings.sandboxProviders.get();
-        providers = [toUiSandboxProvider(body.data.manifest)];
+        providers = [toUiSandboxProvider(body.data.manifest, body.data.lastSwitch)];
       } catch (err) {
         if (err instanceof TrueForgeApi.NotFoundError) {
           providers = [];
@@ -160,30 +189,27 @@ export function createSandboxProviderCatalog(client: TrueForge): DaytonaSandboxC
     },
     createSandboxProvider: async req => {
       const body = await client.settings.sandboxProviders.createOrUpdate({
-        manifest: toHarnessManifest({
-          type: req.type,
-          apiKey: req.apiKey,
-          execTimeoutMs: req.execTimeoutMs,
-          autoStopIntervalInMinutes: req.autoStopIntervalInMinutes,
-          autoArchiveIntervalInMinutes: req.autoArchiveIntervalInMinutes,
-          autoDeleteIntervalInMinutes: req.autoDeleteIntervalInMinutes,
-        }),
+        manifest: toHarnessManifest({ ...req, apiKey: req.apiKey }),
       });
       return toUiSandboxProvider(body.data.manifest);
     },
     updateSandboxProvider: async req => {
       const apiKey = await resolveApiKey(req.apiKey);
       const body = await client.settings.sandboxProviders.createOrUpdate({
-        manifest: toHarnessManifest({
-          type: DAYTONA_TYPE,
-          apiKey,
-          execTimeoutMs: req.execTimeoutMs,
-          autoStopIntervalInMinutes: req.autoStopIntervalInMinutes,
-          autoArchiveIntervalInMinutes: req.autoArchiveIntervalInMinutes,
-          autoDeleteIntervalInMinutes: req.autoDeleteIntervalInMinutes,
-        }),
+        manifest: toHarnessManifest({ ...req, apiKey }),
       });
       return toUiSandboxProvider(body.data.manifest);
+    },
+    testSandboxProvider: async req => {
+      const apiKey = await resolveApiKey(req.apiKey);
+      const { data } = await client.settings.sandboxProviders.test({
+        manifest: toHarnessManifest({ ...req, apiKey }),
+      });
+      return {
+        reachable: data.reachable,
+        authOk: data.authOk,
+        ...(data.errorCode === undefined ? {} : { errorCode: data.errorCode }),
+      };
     },
   };
 }

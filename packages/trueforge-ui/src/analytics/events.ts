@@ -55,6 +55,7 @@ export const AnalyticsEvents = {
     SKILL_DELETED: 'trueforge.settings.skill_deleted',
     SANDBOX_PROVIDER_SAVED: 'trueforge.settings.sandbox_provider_saved',
     SANDBOX_PROVIDER_DELETED: 'trueforge.settings.sandbox_provider_deleted',
+    SANDBOX_PROVIDER_TESTED: 'trueforge.settings.sandbox_provider_tested',
     WEB_SEARCH_PROVIDER_SAVED: 'trueforge.settings.web_search_provider_saved',
     WEB_SEARCH_TENANT_TOGGLED: 'trueforge.settings.web_search_tenant_toggled',
     MEMORY_TENANT_TOGGLED: 'trueforge.settings.memory_tenant_toggled',
@@ -110,6 +111,7 @@ export const AnalyticsEvents = {
     CREATED: 'trueforge.environment.created',
     EDITED: 'trueforge.environment.edited',
     DELETED: 'trueforge.environment.deleted',
+    REBUILT: 'trueforge.environment.rebuilt',
   },
   Artifact: {
     PAGE_OPENED: 'trueforge.artifact.page_opened',

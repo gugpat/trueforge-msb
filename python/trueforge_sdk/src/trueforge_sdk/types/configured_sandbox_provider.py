@@ -5,10 +5,12 @@ import typing
 import pydantic
 from ..core.pydantic_utilities import IS_PYDANTIC_V2
 from ..core.unchecked_base_model import UncheckedBaseModel
+from .sandbox_provider_last_switch import SandboxProviderLastSwitch
 from .sandbox_provider_manifest import SandboxProviderManifest
 
 
 class ConfiguredSandboxProvider(UncheckedBaseModel):
+    last_switch: typing.Optional[SandboxProviderLastSwitch] = None
     manifest: SandboxProviderManifest
 
     if IS_PYDANTIC_V2:

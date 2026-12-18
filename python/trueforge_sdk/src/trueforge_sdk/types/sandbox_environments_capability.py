@@ -5,6 +5,7 @@ import typing
 import pydantic
 from ..core.pydantic_utilities import IS_PYDANTIC_V2
 from ..core.unchecked_base_model import UncheckedBaseModel
+from .sandbox_environment_limits import SandboxEnvironmentLimits
 
 
 class SandboxEnvironmentsCapability(UncheckedBaseModel):
@@ -12,6 +13,8 @@ class SandboxEnvironmentsCapability(UncheckedBaseModel):
     """
     Whether sandbox environments (snapshots / Environments UI) are available for this tenant.
     """
+
+    limits: SandboxEnvironmentLimits
 
     if IS_PYDANTIC_V2:
         model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow")  # type: ignore # Pydantic v2

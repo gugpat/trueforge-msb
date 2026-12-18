@@ -3,7 +3,11 @@
 import { useId, useState } from 'react';
 
 import { Icon } from '../../icons/Icon.js';
-import type { SandboxEnvironmentManifest, SandboxEnvironmentSecret } from '../../server/types.js';
+import type {
+  SandboxEnvironmentLimits,
+  SandboxEnvironmentManifest,
+  SandboxEnvironmentSecret,
+} from '../../server/types.js';
 import { useSlot } from '../../theme/SlotsProvider.js';
 import { auiButtonClass } from '../lib/buttonClasses.js';
 import { cn } from '../lib/cn.js';
@@ -111,11 +115,14 @@ export function EnvironmentFormFields({
   onChange,
   nameDisabled,
   readOnly = false,
+  limits,
 }: {
   values: EnvironmentFormValues;
   onChange: (next: EnvironmentFormValues) => void;
   nameDisabled?: boolean;
   readOnly?: boolean;
+  /** Server caps from capabilities; absent when the host does not report them. */
+  limits?: SandboxEnvironmentLimits;
 }) {
   const MonacoEditorCore = useSlot('MonacoEditorCore');
   const buildScriptLabelId = useId();
@@ -220,11 +227,14 @@ export function EnvironmentFormFields({
 
         <div className="grid grid-cols-3 gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-text-secondary">CPU</span>
+            <span className="text-xs font-medium text-text-secondary">
+              CPU{limits ? ` (max ${String(limits.cpuMax)})` : ''}
+            </span>
             <input
               className={fieldClassName}
               type="number"
               min={0.1}
+              {...(limits ? { max: limits.cpuMax } : {})}
               step="any"
               value={values.cpu}
               placeholder="type..."
@@ -232,11 +242,14 @@ export function EnvironmentFormFields({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-text-secondary">Memory (GB)</span>
+            <span className="text-xs font-medium text-text-secondary">
+              Memory (GB){limits ? ` (max ${String(limits.memoryGibMax)})` : ''}
+            </span>
             <input
               className={fieldClassName}
               type="number"
               min={0.1}
+              {...(limits ? { max: limits.memoryGibMax } : {})}
               step="any"
               value={values.memory}
               placeholder="type..."
@@ -244,11 +257,14 @@ export function EnvironmentFormFields({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-text-secondary">Disk (GB)</span>
+            <span className="text-xs font-medium text-text-secondary">
+              Disk (GB){limits ? ` (max ${String(limits.diskGibMax)})` : ''}
+            </span>
             <input
               className={fieldClassName}
               type="number"
               min={0.1}
+              {...(limits ? { max: limits.diskGibMax } : {})}
               step="any"
               value={values.disk}
               placeholder="type..."
@@ -332,6 +348,9 @@ export function EnvironmentFormFields({
               placeholder="api.github.com,api.openai.com"
               onChange={event => update({ domainAllowList: event.target.value })}
             />
+            <span className="text-xs text-text-secondary">
+              Leave empty to allow no outbound access. Only the listed domains are reachable (HTTPS).
+            </span>
           </label>
         ) : null}
       </div>
@@ -343,7 +362,7 @@ export function EnvironmentFormFields({
             <div className="flex flex-col">
               <h3 className="text-sm font-medium text-text-primary">Secrets</h3>
               <span className="text-xs text-text-secondary">
-                Synced immediately with existing sandboxes.{' '}
+                Synced immediately with existing sandboxes. Secrets are reliably replaced only in HTTP headers.{' '}
                 <a
                   href="https://trueforge.dev/sandbox#how-changes-reach-a-running-session"
                   target="_blank"

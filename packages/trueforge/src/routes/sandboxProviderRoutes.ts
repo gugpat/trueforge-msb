@@ -5,7 +5,11 @@
  */
 import { createRoute } from '@hono/zod-openapi';
 import { RequestErrorResponseSchema } from '../schemas/errors';
-import { GetSandboxProviderResponseSchema, UpdateSandboxProviderRequestSchema } from '../schemas/sandboxProvider';
+import {
+  GetSandboxProviderResponseSchema,
+  TestSandboxProviderResponseSchema,
+  UpdateSandboxProviderRequestSchema,
+} from '../schemas/sandboxProvider';
 import { OpenApiTag } from './openapiTags';
 
 export const getSandboxProviderRoute = createRoute({
@@ -24,6 +28,34 @@ export const getSandboxProviderRoute = createRoute({
     404: {
       content: { 'application/json': { schema: RequestErrorResponseSchema } },
       description: 'No sandbox provider configured.',
+    },
+  },
+});
+
+export const testSandboxProviderRoute = createRoute({
+  method: 'post',
+  path: '/test',
+  tags: [OpenApiTag.SANDBOXES],
+  summary: 'Test a sandbox provider connection',
+  description:
+    'Checks reachability and the API key without saving. A redacted `auth.api_key` tests with the stored key. ' +
+    'The outcome is in the response body, not the status code.',
+  'x-fern-sdk-group-name': ['settings', 'sandboxProviders'],
+  'x-fern-sdk-method-name': 'test',
+  request: {
+    body: {
+      content: { 'application/json': { schema: UpdateSandboxProviderRequestSchema } },
+      required: true,
+    },
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: TestSandboxProviderResponseSchema } },
+      description: 'The test outcome.',
+    },
+    400: {
+      content: { 'application/json': { schema: RequestErrorResponseSchema } },
+      description: 'Invalid request body, or redacted API key with no stored secret to use.',
     },
   },
 });

@@ -7,6 +7,7 @@ import pydantic
 from ..core.pydantic_utilities import IS_PYDANTIC_V2
 from ..core.unchecked_base_model import UncheckedBaseModel
 from .resource_name import ResourceName
+from .sandbox_environment_build import SandboxEnvironmentBuild
 from .sandbox_environment_lifecycle_stage import SandboxEnvironmentLifecycleStage
 from .sandbox_environment_manifest import SandboxEnvironmentManifest
 from .sandbox_environment_version_status import SandboxEnvironmentVersionStatus
@@ -14,6 +15,7 @@ from .subject import Subject
 
 
 class SandboxEnvironment(UncheckedBaseModel):
+    build: SandboxEnvironmentBuild
     created_at: dt.datetime = pydantic.Field()
     """
     ISO-8601 create time.

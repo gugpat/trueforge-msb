@@ -1,0 +1,39 @@
+{
+  "name": "msb-gateway",
+  "version": "0.0.0",
+  "description": "HTTP/WebSocket gateway in front of microsandbox microVMs.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "start:fake": "tsx src/main.ts --fake",
+    "typecheck": "tsc --noEmit",
+    "test": "jest --config jest.config.cjs",
+    "test:host": "jest --config jest.host.config.mjs",
+    "boxlite:purge": "tsx src/purgeBoxliteResidue.ts"
+  },
+  "dependencies": {
+    "@boxlite-ai/boxlite": "0.16.4",
+    "@hono/node-server": "^2.1.6",
+    "better-sqlite3": "^13.0.3",
+    "hono": "^4.13.11",
+    "microsandbox": "0.8.5",
+    "tsx": "^4.23.15",
+    "winston": "^3.19.0",
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.16.2",
+    "@swc/jest": "^0.2.39",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.13.3",
+    "@types/ws": "^8.18.1",
+    "jest": "^30.5.2",
+    "typescript": "^7.0.2"
+  }
+}

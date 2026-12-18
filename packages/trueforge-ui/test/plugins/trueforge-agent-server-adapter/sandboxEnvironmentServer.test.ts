@@ -13,6 +13,7 @@ const savedEnvResponse = {
     enabled: true,
     isDefault: false,
     statusReason: null,
+    build: { providerType: 'daytona' as const, gatewayUrl: null, buildRef: 'trueforge-test' },
     createdAt: new Date('2024-01-01T00:00:00.000Z'),
     updatedAt: new Date('2024-01-01T00:00:00.000Z'),
     createdBySubject: {
@@ -30,6 +31,8 @@ function mockClient(
     create?: ReturnType<typeof vi.fn>;
     createOrUpdate?: ReturnType<typeof vi.fn>;
     update?: ReturnType<typeof vi.fn>;
+    rebuild?: ReturnType<typeof vi.fn>;
+    listAgents?: ReturnType<typeof vi.fn>;
     delete?: ReturnType<typeof vi.fn>;
   } = {},
 ): TrueForge {
@@ -46,6 +49,7 @@ function mockClient(
           enabled: true,
           isDefault: false,
           statusReason: null,
+          build: { providerType: 'daytona' as const, gatewayUrl: null, buildRef: 'trueforge-test' },
           createdAt: new Date('2024-01-01T00:00:00.000Z'),
           updatedAt: new Date('2024-01-02T00:00:00.000Z'),
           createdBySubject: {
@@ -73,6 +77,8 @@ function mockClient(
       create: overrides.create ?? vi.fn(async () => savedEnvResponse),
       createOrUpdate: overrides.createOrUpdate ?? vi.fn(async () => savedEnvResponse),
       update: overrides.update ?? vi.fn(async () => savedEnvResponse),
+      rebuild: overrides.rebuild ?? vi.fn(async () => savedEnvResponse),
+      listAgents: overrides.listAgents ?? vi.fn(async () => ({ data: [], hiddenCount: 0 })),
       delete: overrides.delete ?? vi.fn(async () => ({})),
     },
   } as unknown as TrueForge;
@@ -127,5 +133,39 @@ describe('createSandboxEnvironmentServer', () => {
 
     await server.setDefaultEnvironment({ name: 'node-web' });
     expect(update).toHaveBeenCalledWith('node-web', { isDefault: true });
+  });
+
+  it('listEnvironmentAgents returns the readable names and the hidden count', async () => {
+    const listAgents = vi.fn(async () => ({ data: [{ name: 'agent-a' }, { name: 'agent-b' }], hiddenCount: 3 }));
+    const server = createSandboxEnvironmentServer({ client: mockClient({ listAgents }) });
+
+    expect(await server.listEnvironmentAgents?.({ name: 'node-web' })).toEqual({
+      names: ['agent-a', 'agent-b'],
+      hiddenCount: 3,
+    });
+    expect(listAgents).toHaveBeenCalledWith('node-web');
+  });
+
+  it('rebuildEnvironment calls the SDK and maps the build origin', async () => {
+    const rebuild = vi.fn(async () => ({
+      data: {
+        ...savedEnvResponse.data,
+        build: {
+          providerType: 'microsandbox' as const,
+          gatewayUrl: 'https://gw.example.com',
+          buildRef: 'trueforge-new',
+        },
+      },
+    }));
+    const client = mockClient({ rebuild });
+    const server = createSandboxEnvironmentServer({ client });
+
+    const rebuilt = await server.rebuildEnvironment?.({ name: 'node-web' });
+    expect(rebuild).toHaveBeenCalledWith('node-web');
+    expect(rebuilt?.build).toEqual({
+      providerType: 'microsandbox',
+      gatewayUrl: 'https://gw.example.com',
+      buildRef: 'trueforge-new',
+    });
   });
 });

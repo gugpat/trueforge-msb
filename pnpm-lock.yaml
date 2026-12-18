@@ -170,6 +170,61 @@ importers:
         specifier: ^2.0.2
         version: 2.0.3(monaco-editor@0.57.0)
 
+  packages/msb-gateway:
+    dependencies:
+      '@boxlite-ai/boxlite':
+        specifier: 0.16.4
+        version: 0.16.4
+      '@hono/node-server':
+        specifier: ^2.1.6
+        version: 2.1.9(hono@4.13.13)
+      better-sqlite3:
+        specifier: ^13.0.3
+        version: 13.0.3
+      hono:
+        specifier: ^4.13.11
+        version: 4.13.13
+      microsandbox:
+        specifier: 0.8.5
+        version: 0.8.5
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      winston:
+        specifier: ^3.19.0
+        version: 3.19.0
+      ws:
+        specifier: ^8.23.2
+        version: 8.23.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@swc/core':
+        specifier: ^1.16.2
+        version: 1.16.2
+      '@swc/jest':
+        specifier: ^0.2.39
+        version: 0.2.39(@swc/core@1.16.2)
+      '@types/better-sqlite3':
+        specifier: ^7.6.13
+        version: 7.6.13
+      '@types/jest':
+        specifier: ^30.0.0
+        version: 30.0.0
+      '@types/node':
+        specifier: ^24.13.3
+        version: 24.13.3
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.1
+      jest:
+        specifier: ^30.5.2
+        version: 30.5.2(@types/node@24.13.3)(babel-plugin-macros@3.1.0)(supports-color@8.1.1)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/trueforge:
     dependencies:
       '@anthropic-ai/sandbox-runtime':
@@ -1046,6 +1101,35 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
+
+  '@boxlite-ai/boxlite-darwin-arm64@0.16.4':
+    resolution: {integrity: sha512-TQwwnoMWWgzIMaj9OvxmrYy9+3rc5iylylW0vIaF00BE45asu12989BngEWVe8pPmyq/KBi4zrYVnCsu+qgw5A==}
+    engines: {node: '>=18.0.0'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@boxlite-ai/boxlite-linux-arm64-gnu@0.16.4':
+    resolution: {integrity: sha512-shRimbEIw55HIvbhEX8/gfbhmG7fD6ltVx8VDuwOOovgw/QpG9y9qGPoE7ogjyAPBpqTGLRa7sHxSMBb6WOMdg==}
+    engines: {node: '>=18.0.0'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@boxlite-ai/boxlite-linux-x64-gnu@0.16.4':
+    resolution: {integrity: sha512-CtZ3MD6nxLjTkF1O9P5olQrFcB69BDKMYZwj5/eZmh+uGS+eaN7+GqJyxxISYFB9LHaauGslCI/xprI0KmjCUA==}
+    engines: {node: '>=18.0.0'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@boxlite-ai/boxlite@0.16.4':
+    resolution: {integrity: sha512-fWx0p8jNLYrEuXmbiQapT4riuGY9PxvL2+fKvDyEuznPZE2uU7bKQ6LDncSdrZ48pJEnFHTDPZODqsv1fhV9gg==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      playwright-core: '>=1.58.0'
+    peerDependenciesMeta:
+      playwright-core:
+        optional: true
 
   '@braintree/sanitize-url@7.1.2':
     resolution: {integrity: sha512-jigsZK+sMF/cuiB7sERuo9V7N9jx+dhmHHnQyDSVdpZwVutaBu7WvNYqMDLSgFgfB30n452TP3vjDAvFC973mA==}
@@ -2088,6 +2172,13 @@ packages:
 
   '@mermaid-js/parser@1.2.1':
     resolution: {integrity: sha512-n12NohV3mrUyUL2o93IgG/ifeW9FTyeJn3zDxkhwa8MJ9Fxg3HQMlA3RiGmD/3UnJvheztkjjQAjA2T4LmUcpw==}
+
+  '@microsandbox/core@0.8.5':
+    resolution: {integrity: sha512-HaEK2CQru1TRXLkO6grY5FP3nBOhsXCn1PyKKqejTi24cNfxaYKRyL7sl/cth+g/OivdCu247DODk0QJUfmKIA==}
+    engines: {node: '>= 22'}
+
+  '@microsandbox/types@0.8.5':
+    resolution: {integrity: sha512-SMVbyDX11dd2u8a5yslfO2FGoTH8lI4ZCb6Xo8EsFO5y4U9ezLWF4fernXMQgCWm3LXysqXm8pP5q+/uH0ZUuA==}
 
   '@modelcontextprotocol/sdk@1.32.1':
     resolution: {integrity: sha512-2DdE+SJDtzLEEWzY1ZjY7Q+VcPhcV1KisD3zI4u0XZyktsjHum1mwbMI+JaulUBi2OZk+KJAi2uPXzxichPkdw==}
@@ -3605,6 +3696,38 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@superradcompany/microsandbox-darwin-arm64@0.8.5':
+    resolution: {integrity: sha512-Ws0GpqEQezo00G0Trbh3dskbF7xksf5GRUCwjHGLAoPWv4tF71qgTsFb55XPDBuoe2PsQwXqW6ufbWoQAJS6jQ==}
+    engines: {node: '>= 22'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@superradcompany/microsandbox-linux-arm64-gnu@0.8.5':
+    resolution: {integrity: sha512-RbfLEb3Hz1d79a7JpsyhFBt9MwbnCl/afzQdE7U5dzaTIhvcO+JUNvgrAruL2n/lxRpw8f40rROMfph8DYVYiw==}
+    engines: {node: '>= 22'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@superradcompany/microsandbox-linux-x64-gnu@0.8.5':
+    resolution: {integrity: sha512-skMPS18ZF11oEbiZw24fjvf8X2X2KeJPQPXRliJ8GEQShlKMgPlTXg1gBBfRUoUu2c/JsE35LgUZgm+qdkeh/g==}
+    engines: {node: '>= 22'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@superradcompany/microsandbox-win32-arm64-msvc@0.8.5':
+    resolution: {integrity: sha512-GHpSqcTuvf25ztytJBRdGtqXFHgTwC+/I+4JGWUfmk60foSuk3u3hQSa/Pnfvt1RIYZDUbf+cCQPylW8d8ewKA==}
+    engines: {node: '>= 22'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@superradcompany/microsandbox-win32-x64-msvc@0.8.5':
+    resolution: {integrity: sha512-dwvWtGIExpuKt3K+MvtYohZjhHqCqEiKNOxUrBn1eH8T0DcsMZyBWcID8mTXcU0si72izKCDturlYtwlj+n6Jg==}
+    engines: {node: '>= 22'}
+    cpu: [x64]
+    os: [win32]
 
   '@svgr/babel-plugin-add-jsx-attribute@8.0.0':
     resolution: {integrity: sha512-b9MIk7yhdS1pMCZM8VeNfUlSKVRhsHZNMl5O9SfaX0l0t5wjdgu4IDzGB8bpnGBBOjGST3rRFVsaaEtI4W6f7g==}
@@ -6764,6 +6887,11 @@ packages:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
     engines: {node: '>=8.6'}
 
+  microsandbox@0.8.5:
+    resolution: {integrity: sha512-buoBCmbDfAzBs3JiUVCb1tx5IGXPTPf90M2uFNPhoi9oR4Xy0gHERYs/3hz2AoPb/UIMoNOeUhkJa0rE8cKliw==}
+    engines: {node: '>= 22'}
+    hasBin: true
+
   mime-db@1.52.0:
     resolution: {integrity: sha512-sPU4uV7dYlvtWJxwwxHD0PuihVNiE7TyAbQ5SWxDCB9mUYvOgroQOwYQQOKPJ8CIbE+1ETVlOoK1UC2nU3gYvg==}
     engines: {node: '>= 0.6'}
@@ -9140,6 +9268,21 @@ snapshots:
   '@biomejs/cli-win32-x64@2.4.10':
     optional: true
 
+  '@boxlite-ai/boxlite-darwin-arm64@0.16.4':
+    optional: true
+
+  '@boxlite-ai/boxlite-linux-arm64-gnu@0.16.4':
+    optional: true
+
+  '@boxlite-ai/boxlite-linux-x64-gnu@0.16.4':
+    optional: true
+
+  '@boxlite-ai/boxlite@0.16.4':
+    optionalDependencies:
+      '@boxlite-ai/boxlite-darwin-arm64': 0.16.4
+      '@boxlite-ai/boxlite-linux-arm64-gnu': 0.16.4
+      '@boxlite-ai/boxlite-linux-x64-gnu': 0.16.4
+
   '@braintree/sanitize-url@7.1.2': {}
 
   '@bramus/specificity@2.4.2':
@@ -10166,6 +10309,12 @@ snapshots:
   '@mermaid-js/parser@1.2.1':
     dependencies:
       '@chevrotain/types': 11.1.2
+
+  '@microsandbox/core@0.8.5':
+    dependencies:
+      '@microsandbox/types': 0.8.5
+
+  '@microsandbox/types@0.8.5': {}
 
   '@modelcontextprotocol/sdk@1.32.1(supports-color@8.1.1)(zod@4.6.7)':
     dependencies:
@@ -11713,6 +11862,21 @@ snapshots:
   '@socket.io/component-emitter@3.1.2': {}
 
   '@standard-schema/spec@1.1.0': {}
+
+  '@superradcompany/microsandbox-darwin-arm64@0.8.5':
+    optional: true
+
+  '@superradcompany/microsandbox-linux-arm64-gnu@0.8.5':
+    optional: true
+
+  '@superradcompany/microsandbox-linux-x64-gnu@0.8.5':
+    optional: true
+
+  '@superradcompany/microsandbox-win32-arm64-msvc@0.8.5':
+    optional: true
+
+  '@superradcompany/microsandbox-win32-x64-msvc@0.8.5':
+    optional: true
 
   '@svgr/babel-plugin-add-jsx-attribute@8.0.0(@babel/core@7.29.7(supports-color@8.1.1))':
     dependencies:
@@ -15537,6 +15701,16 @@ snapshots:
     dependencies:
       braces: 3.0.3
       picomatch: 2.3.2
+
+  microsandbox@0.8.5:
+    dependencies:
+      '@microsandbox/core': 0.8.5
+    optionalDependencies:
+      '@superradcompany/microsandbox-darwin-arm64': 0.8.5
+      '@superradcompany/microsandbox-linux-arm64-gnu': 0.8.5
+      '@superradcompany/microsandbox-linux-x64-gnu': 0.8.5
+      '@superradcompany/microsandbox-win32-arm64-msvc': 0.8.5
+      '@superradcompany/microsandbox-win32-x64-msvc': 0.8.5
 
   mime-db@1.52.0: {}
 

@@ -267,8 +267,15 @@ export interface ISandboxEnvironmentStore<TTransaction = never> {
     input: { tenant_id: string },
     transaction?: TTransaction,
   ): Promise<SandboxEnvironmentWithVersion | undefined>;
-  /** At least one active environment is enabled and its active version is `ready`. */
-  hasUsableEnvironment(input: { tenant_id: string }, transaction?: TTransaction): Promise<boolean>;
+  /**
+   * At least one active environment is enabled and its active version is `ready` — and, when
+   * `sandbox_provider` is given, was built for that provider (a version built for a provider the
+   * tenant switched away from is not usable) and, when `gateway_url` is given, not at another gateway.
+   */
+  hasUsableEnvironment(
+    input: { tenant_id: string; sandbox_provider?: string | undefined; gateway_url?: string | undefined },
+    transaction?: TTransaction,
+  ): Promise<boolean>;
 
   setEnvironmentEnabled(
     input: SetSandboxEnvironmentEnabledInput,

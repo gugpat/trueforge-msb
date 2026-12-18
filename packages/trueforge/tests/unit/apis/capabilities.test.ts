@@ -16,6 +16,7 @@ import type { IMemoryProviderStore } from '../../../src/db/memoryProviderStore';
 import { migrateSqliteToLatest } from '../../../src/db/migrateSqlite';
 import type { IModelProviderStore, ModelInfo } from '../../../src/db/modelProviderStore';
 import type { ISandboxEnvironmentStore, SandboxEnvironmentWithVersion } from '../../../src/db/sandboxEnvironmentStore';
+import type { ISandboxProviderStore } from '../../../src/db/sandboxProviderStore';
 import { createSqliteDb } from '../../../src/db/sqlite/client';
 import { SqliteModelProviderStore } from '../../../src/db/sqlite/model-provider-store/SqliteModelProviderStore';
 import type { Database } from '../../../src/db/sqlite/types';
@@ -26,6 +27,13 @@ import { setCachedLocalSandboxSupport } from '../../../src/sandbox/localRuntime'
 import type { SandboxEnvironmentVersionStatus } from '../../../src/schemas/sandboxEnvironment';
 import { TrueFoundryUserStore } from '../../../src/truefoundry/TrueFoundryUserStore';
 import { availableModelRouting, platformModelRouting } from '../modelRoutingHelpers';
+
+const SANDBOX_ENVIRONMENT_LIMITS = {
+  cpu_max: configuration.SANDBOX_ENVIRONMENT_CPU_MAX,
+  memory_gib_max: configuration.SANDBOX_ENVIRONMENT_MEMORY_GIB_MAX,
+  disk_gib_max: configuration.SANDBOX_ENVIRONMENT_DISK_GIB_MAX,
+  build_script_max_length: configuration.SANDBOX_ENVIRONMENT_BUILD_SCRIPT_MAX_LENGTH,
+};
 
 const silentLogger = createLogger({ silent: true });
 
@@ -87,16 +95,59 @@ class ListedModelsStore extends SqliteModelProviderStore {
 
 let mockActiveDefaultStatus: SandboxEnvironmentVersionStatus | undefined;
 let mockLatestDefaultStatus: SandboxEnvironmentVersionStatus | undefined;
+/** Provider the newest default version was built for (undefined: same as the active one). */
+let mockLatestDefaultProvider: 'daytona' | 'microsandbox' | undefined;
+/** Provider the active default version was built for. */
+let mockActiveDefaultProvider: 'daytona' | 'microsandbox';
+/** Type of the configured sandbox provider record (undefined: none configured). */
+let mockProviderType: 'daytona' | 'microsandbox' | undefined;
+/** Microsandbox gateway of the active default version and of the configured provider. */
+let mockActiveDefaultGateway: string | undefined;
+let mockProviderGateway: string | undefined;
 
 function mockDefaultEnvStore(): ISandboxEnvironmentStore {
-  const withStatus = (status: SandboxEnvironmentVersionStatus | undefined) =>
-    status === undefined ? undefined : ({ version: { status } } as unknown as SandboxEnvironmentWithVersion);
+  const withStatus = (status: SandboxEnvironmentVersionStatus | undefined, provider = mockActiveDefaultProvider) =>
+    status === undefined
+      ? undefined
+      : ({
+          environment: { name: 'default' },
+          version: {
+            status,
+            manifest: {
+              sandbox_provider: provider,
+              ...(mockActiveDefaultGateway === undefined ? {} : { gateway_url: mockActiveDefaultGateway }),
+            },
+          },
+        } as unknown as SandboxEnvironmentWithVersion);
   return {
-    getEnvironment: () => Promise.resolve(withStatus(mockLatestDefaultStatus)),
+    getEnvironment: () => Promise.resolve(withStatus(mockLatestDefaultStatus, mockLatestDefaultProvider)),
     getActiveEnvironment: () => Promise.resolve(withStatus(mockActiveDefaultStatus)),
     getDefaultEnvironment: () => Promise.resolve(withStatus(mockActiveDefaultStatus)),
-    hasUsableEnvironment: () => Promise.resolve(mockActiveDefaultStatus === 'ready'),
+    hasUsableEnvironment: ({ sandbox_provider, gateway_url }: { sandbox_provider?: string; gateway_url?: string }) =>
+      Promise.resolve(
+        mockActiveDefaultStatus === 'ready' &&
+          (sandbox_provider === undefined || sandbox_provider === mockActiveDefaultProvider) &&
+          (gateway_url === undefined ||
+            mockActiveDefaultGateway === undefined ||
+            gateway_url === mockActiveDefaultGateway),
+      ),
   } as unknown as ISandboxEnvironmentStore;
+}
+
+function mockProviderStore(): ISandboxProviderStore {
+  return {
+    getSandboxProvider: () =>
+      Promise.resolve(
+        mockProviderType === undefined
+          ? undefined
+          : {
+              manifest: {
+                type: mockProviderType,
+                ...(mockProviderGateway === undefined ? {} : { gateway_url: mockProviderGateway }),
+              },
+            },
+      ),
+  } as unknown as ISandboxProviderStore;
 }
 
 const ISSUER = 'https://issuer.example.com';
@@ -132,6 +183,11 @@ describe('capabilities routers', () => {
   beforeEach(() => {
     mockActiveDefaultStatus = undefined;
     mockLatestDefaultStatus = undefined;
+    mockLatestDefaultProvider = undefined;
+    mockActiveDefaultProvider = 'daytona';
+    mockProviderType = 'daytona';
+    mockActiveDefaultGateway = undefined;
+    mockProviderGateway = undefined;
     setCachedLocalSandboxSupport(undefined);
   });
 
@@ -200,6 +256,7 @@ describe('capabilities routers', () => {
     return withAuth(
       createCapabilitiesRouter({
         sandboxEnvironmentStore: mockDefaultEnvStore(),
+        sandboxProviderStore: mockProviderStore(),
         webSearchProviderStore: webSearchStore ?? emptyWebSearchStore,
         configurationStore,
         memoryProviderStore: memoryStore,
@@ -229,7 +286,7 @@ describe('capabilities routers', () => {
       data: {
         sandbox: {
           enabled: false,
-          environments: { enabled: true },
+          environments: { enabled: true, limits: SANDBOX_ENVIRONMENT_LIMITS },
         },
         skill: {
           enabled: false,
@@ -620,7 +677,7 @@ describe('capabilities routers', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       data: {
-        sandbox: { enabled: true, environments: { enabled: true } },
+        sandbox: { enabled: true, environments: { enabled: true, limits: SANDBOX_ENVIRONMENT_LIMITS } },
         skill: { enabled: true },
         settings: ALL_SETTINGS_ON,
         web_search: { enabled: false, reason: NO_PROVIDER_REASON },
@@ -641,7 +698,7 @@ describe('capabilities routers', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       data: {
-        sandbox: { enabled: true, environments: { enabled: true } },
+        sandbox: { enabled: true, environments: { enabled: true, limits: SANDBOX_ENVIRONMENT_LIMITS } },
         skill: { enabled: true },
         settings: ALL_SETTINGS_ON,
         web_search: { enabled: false, reason: NO_PROVIDER_REASON },
@@ -670,6 +727,65 @@ describe('capabilities routers', () => {
     });
   });
 
+  it('reports sandbox disabled, "being prepared", while environments are rebuilt for a new provider', async () => {
+    disableOidcAuth();
+    mockActiveDefaultStatus = 'ready';
+    mockActiveDefaultProvider = 'daytona';
+    mockProviderType = 'microsandbox';
+    const router = makeRouter();
+
+    const response = await router.request('/');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      data: {
+        sandbox: { enabled: false },
+        skill: {
+          enabled: false,
+          reason: 'Skills run in a sandbox whose image is still being prepared — retry shortly.',
+        },
+      },
+    });
+  });
+
+  it('reports sandbox disabled, "being prepared", while environments are rebuilt at a new microsandbox gateway', async () => {
+    disableOidcAuth();
+    mockActiveDefaultStatus = 'ready';
+    mockActiveDefaultProvider = 'microsandbox';
+    mockActiveDefaultGateway = 'https://gw-a.example.com';
+    mockProviderType = 'microsandbox';
+    mockProviderGateway = 'https://gw-b.example.com';
+    const router = makeRouter();
+
+    const response = await router.request('/');
+    expect(await response.json()).toMatchObject({
+      data: {
+        sandbox: { enabled: false },
+        skill: {
+          enabled: false,
+          reason: 'Skills run in a sandbox whose image is still being prepared — retry shortly.',
+        },
+      },
+    });
+  });
+
+  it('reports "not configured", not "being prepared", when the rebuild for the new provider failed', async () => {
+    disableOidcAuth();
+    mockActiveDefaultStatus = 'ready';
+    mockActiveDefaultProvider = 'daytona';
+    mockLatestDefaultStatus = 'failed';
+    mockLatestDefaultProvider = 'microsandbox';
+    mockProviderType = 'microsandbox';
+    const router = makeRouter();
+
+    const response = await router.request('/');
+    expect(await response.json()).toMatchObject({
+      data: {
+        sandbox: { enabled: false },
+        skill: { enabled: false, reason: 'Skills run in a sandbox, which is not configured.' },
+      },
+    });
+  });
+
   it('reports sandbox disabled with a "being prepared" skill reason while the image is still pending', async () => {
     disableOidcAuth();
     mockActiveDefaultStatus = 'pending';
@@ -679,7 +795,7 @@ describe('capabilities routers', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       data: {
-        sandbox: { enabled: false, environments: { enabled: true } },
+        sandbox: { enabled: false, environments: { enabled: true, limits: SANDBOX_ENVIRONMENT_LIMITS } },
         skill: {
           enabled: false,
           reason: 'Skills run in a sandbox whose image is still being prepared — retry shortly.',
@@ -697,7 +813,7 @@ describe('capabilities routers', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       data: {
-        sandbox: { enabled: false, environments: { enabled: true } },
+        sandbox: { enabled: false, environments: { enabled: true, limits: SANDBOX_ENVIRONMENT_LIMITS } },
         skill: { enabled: false, reason: 'Skills run in a sandbox, which is not configured.' },
       },
     });
@@ -718,7 +834,7 @@ describe('capabilities routers', () => {
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({
         data: {
-          sandbox: { enabled: true, environments: { enabled: false } },
+          sandbox: { enabled: true, environments: { enabled: false, limits: SANDBOX_ENVIRONMENT_LIMITS } },
         },
       });
     } finally {
@@ -751,7 +867,7 @@ describe('capabilities routers', () => {
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({
         data: {
-          sandbox: { enabled: true, environments: { enabled: false } },
+          sandbox: { enabled: true, environments: { enabled: false, limits: SANDBOX_ENVIRONMENT_LIMITS } },
         },
       });
     } finally {
@@ -858,6 +974,7 @@ describe('capabilities routers', () => {
       const router = withAuth(
         createCapabilitiesRouter({
           sandboxEnvironmentStore: mockDefaultEnvStore(),
+          sandboxProviderStore: mockProviderStore(),
           webSearchProviderStore: emptyWebSearchStore,
           configurationStore: allOnConfigurationStore,
           memoryProviderStore: zepMemoryStore,
@@ -883,7 +1000,7 @@ describe('capabilities routers', () => {
         data: {
           sandbox: {
             enabled: false,
-            environments: { enabled: true },
+            environments: { enabled: true, limits: SANDBOX_ENVIRONMENT_LIMITS },
           },
           skill: {
             enabled: false,
@@ -906,7 +1023,7 @@ describe('capabilities routers', () => {
         data: {
           sandbox: {
             enabled: false,
-            environments: { enabled: true },
+            environments: { enabled: true, limits: SANDBOX_ENVIRONMENT_LIMITS },
           },
           skill: {
             enabled: false,

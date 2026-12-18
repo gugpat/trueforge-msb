@@ -1,8 +1,5 @@
 import { SANDBOX_IMAGE_URI } from '../sandboxImage';
 
-/** getBuildStatus reason when this environment has never been registered with Daytona. */
-export const DAYTONA_SNAPSHOT_NOT_STARTED_REASON = 'Sandbox image build not started.';
-
 export interface DaytonaSandboxEnvironmentOptions {
   /** Daytona snapshot name to build or clone from (persisted env-version external_ref). */
   snapshot_ref: string;

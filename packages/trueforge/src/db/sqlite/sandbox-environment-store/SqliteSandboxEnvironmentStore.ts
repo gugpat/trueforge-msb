@@ -12,6 +12,7 @@ import {
   type SandboxEnvironmentVersionInternalMetadata,
   type StoredSandboxEnvironmentManifest,
 } from '../../../schemas/sandboxEnvironment';
+import { isSameGatewayUrl } from '../../../utils/gatewayUrl';
 import { newId } from '../../../utils/id';
 import { hashSandboxEnvironmentSecret, isRedactedSecretValue, SECRET_REDACTION } from '../../../utils/secretRedaction';
 import {
@@ -360,16 +361,29 @@ export class SqliteSandboxEnvironmentStore implements ISandboxEnvironmentStore<T
     return this.#withMountedSecrets(toWithVersion(row), db);
   }
 
-  async hasUsableEnvironment(input: { tenant_id: string }, transaction?: Transaction<Database>): Promise<boolean> {
+  async hasUsableEnvironment(
+    input: { tenant_id: string; sandbox_provider?: string | undefined; gateway_url?: string | undefined },
+    transaction?: Transaction<Database>,
+  ): Promise<boolean> {
     const db = transaction ?? this.#db;
-    const row = await activeVersionJoin(db)
+    let query = activeVersionJoin(db)
       .where('env.tenant_id', '=', input.tenant_id)
       .where('env.lifecycle_stage', '=', 'active')
       .where('env.enabled', '=', 1)
       .where('ver.status', '=', 'ready')
-      .limit(1)
-      .executeTakeFirst();
-    return row !== undefined;
+      .select(sql<string | null>`json_extract(ver.manifest, '$.gateway_url')`.as('gateway_url'));
+    if (input.sandbox_provider !== undefined) {
+      query = query.where(sql`json_extract(ver.manifest, '$.sandbox_provider')`, '=', input.sandbox_provider);
+    }
+    // Gateway URLs compare normalized, which SQL cannot do; a tenant has only a few environments.
+    const rows = await query.execute();
+    const { gateway_url } = input;
+    return rows.some(
+      row =>
+        gateway_url === undefined ||
+        row.gateway_url === null ||
+        isSameGatewayUrl({ left: row.gateway_url, right: gateway_url }),
+    );
   }
 
   async setEnvironmentEnabled(

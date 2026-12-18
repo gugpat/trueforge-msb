@@ -14,7 +14,13 @@ describe("ServerClient", () => {
                 artifacts: { reason: "reason", status: "not_supported" },
                 auto_model_routing: { reason: "reason", status: "not_supported" },
                 memory: { enabled: true, reason: "reason" },
-                sandbox: { enabled: true, environments: { enabled: true } },
+                sandbox: {
+                    enabled: true,
+                    environments: {
+                        enabled: true,
+                        limits: { build_script_max_length: 1.1, cpu_max: 1.1, disk_gib_max: 1.1, memory_gib_max: 1.1 },
+                    },
+                },
                 session_sharing: { granularity: "tenant" },
                 settings: {
                     auto_model_routing: { enabled: true, manage_providers: true },
@@ -58,6 +64,12 @@ describe("ServerClient", () => {
                     enabled: true,
                     environments: {
                         enabled: true,
+                        limits: {
+                            buildScriptMaxLength: 1.1,
+                            cpuMax: 1.1,
+                            diskGibMax: 1.1,
+                            memoryGibMax: 1.1,
+                        },
                     },
                 },
                 sessionSharing: {

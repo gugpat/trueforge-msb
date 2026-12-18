@@ -154,6 +154,7 @@ const JSON_RESULT_COLUMNS = new Set([
   'files_metadata',
   'latest_file_metadata',
   'source',
+  'last_switch',
   // sandbox_environment ↔ version join aliases
   'ver_manifest',
   'ver_internal_metadata',

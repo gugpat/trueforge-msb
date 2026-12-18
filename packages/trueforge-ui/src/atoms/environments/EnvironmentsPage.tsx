@@ -36,9 +36,16 @@ import { Skeleton } from '../primitives/Skeleton.js';
 import { DEFAULT_TABLE_PAGE_SIZE, TableTokenPagination } from '../primitives/Table.js';
 import { Tooltip } from '../primitives/Tooltip.js';
 import { RowActionItem } from '../RowActionItem.js';
-import { formatNetworkingSummary, formatResourcesSummary, isReservedEnvironmentName } from './environmentDisplay.js';
+import {
+  formatBuildLocation,
+  formatEnvironmentAgents,
+  formatNetworkingSummary,
+  formatResourcesSummary,
+  isReservedEnvironmentName,
+} from './environmentDisplay.js';
 import { EnvironmentFormDrawer } from './EnvironmentFormDrawer.js';
 import { EnvironmentStatusBadge } from './EnvironmentStatusBadge.js';
+import { useEnvironmentAgents } from './useEnvironmentAgents.js';
 
 type DrawerState = { kind: 'closed' } | { kind: 'create' } | { kind: 'edit'; environment: SandboxEnvironment };
 
@@ -76,6 +83,7 @@ function environmentRowActionReasons({
   edit: string | undefined;
   setDefault: string | undefined;
   toggleEnabled: string | undefined;
+  rebuild: string | undefined;
   delete: string | undefined;
 } {
   const noManage = canManage ? undefined : 'You do not have permission to manage this environment.';
@@ -98,6 +106,8 @@ function environmentRowActionReasons({
       (environment.isDefault && environment.enabled
         ? 'The default environment cannot be disabled. Make another one the default first.'
         : undefined),
+    // A ready build is idempotent at the gateway, so only a failed one is worth retrying.
+    rebuild: noManage ?? (environment.status === 'failed' ? undefined : 'Only a failed build can be rebuilt.'),
     delete: reserved
       ? 'This environment is provided by the platform and cannot be deleted.'
       : environment.isDefault
@@ -156,6 +166,7 @@ export function EnvironmentsPage({ embedded = false }: EnvironmentsPageProps) {
     queryClient,
   );
 
+  const deleteAgents = useEnvironmentAgents(pendingDelete?.name);
   const environments = listQuery.data?.data ?? EMPTY_ENVIRONMENTS;
   const listSettled = !listQuery.isPlaceholderData;
   const nextPageToken = listSettled ? nonEmptyToken(listQuery.data?.nextPageToken) : undefined;
@@ -299,6 +310,25 @@ export function EnvironmentsPage({ embedded = false }: EnvironmentsPageProps) {
     }
   };
 
+  // A double click would start a second build that orphans the first one's image on the gateway.
+  const rebuildingNames = useRef(new Set<string>());
+
+  const handleRebuild = async (target: SandboxEnvironment) => {
+    const rebuildEnvironment = environmentServer.rebuildEnvironment;
+    if (rebuildEnvironment === undefined || rebuildingNames.current.has(target.name)) return;
+    rebuildingNames.current.add(target.name);
+    try {
+      await rebuildEnvironment({ name: target.name });
+      track(AnalyticsEvents.Environment.REBUILT, { environment_name: target.name, environment_id: target.id });
+      toaster?.showSuccess({ title: `Rebuilding “${target.name}”` });
+      invalidateEnvironmentQueries();
+    } catch (caught) {
+      toaster?.showError(caught);
+    } finally {
+      rebuildingNames.current.delete(target.name);
+    }
+  };
+
   const applyFlagChange = async ({ change, title }: { change: () => Promise<unknown>; title: string }) => {
     try {
       await change();
@@ -396,6 +426,13 @@ export function EnvironmentsPage({ embedded = false }: EnvironmentsPageProps) {
       ),
     },
     {
+      id: 'provider',
+      header: 'Provider',
+      enableSorting: false,
+      meta: { cellClassName: 'text-sm text-text-secondary' },
+      cell: ({ row }) => formatBuildLocation(row.original.build),
+    },
+    {
       id: 'resources',
       header: 'Resources',
       enableSorting: false,
@@ -479,6 +516,14 @@ export function EnvironmentsPage({ embedded = false }: EnvironmentsPageProps) {
                 })
               }
             />
+            {environmentServer.rebuildEnvironment ? (
+              <RowActionItem
+                label="Rebuild"
+                icon="rotate-right"
+                reason={actions.rebuild}
+                onClick={() => void handleRebuild(env)}
+              />
+            ) : null}
             <RowActionItem
               label="Delete"
               icon="trash"
@@ -600,6 +645,12 @@ export function EnvironmentsPage({ embedded = false }: EnvironmentsPageProps) {
             <>
               Delete <span className="font-medium text-text-primary">{pendingDelete.name}</span>? This cannot be undone.
               Delete fails if any agent still references the environment.
+              {deleteAgents !== undefined && formatEnvironmentAgents(deleteAgents) !== ''
+                ? ` Used by: ${formatEnvironmentAgents(deleteAgents)}.`
+                : null}
+              {pendingDelete.build.providerType === 'microsandbox'
+                ? ' The build image stays on the sandbox gateway until an operator removes it there.'
+                : null}
             </>
           }
           confirmLabel="Delete"

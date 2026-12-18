@@ -4,6 +4,7 @@ import type * as TrueForge from "../../api/index.js";
 import * as core from "../../core/index.js";
 import type * as serializers from "../index.js";
 import { ResourceName } from "./ResourceName.js";
+import { SandboxEnvironmentBuild } from "./SandboxEnvironmentBuild.js";
 import { SandboxEnvironmentLifecycleStage } from "./SandboxEnvironmentLifecycleStage.js";
 import { SandboxEnvironmentManifest } from "./SandboxEnvironmentManifest.js";
 import { SandboxEnvironmentVersionStatus } from "./SandboxEnvironmentVersionStatus.js";
@@ -13,6 +14,7 @@ export const SandboxEnvironment: core.serialization.ObjectSchema<
     serializers.SandboxEnvironment.Raw,
     TrueForge.SandboxEnvironment
 > = core.serialization.object({
+    build: SandboxEnvironmentBuild,
     createdAt: core.serialization.property("created_at", core.serialization.date()),
     createdBySubject: core.serialization.property("created_by_subject", Subject),
     description: core.serialization.string(),
@@ -29,6 +31,7 @@ export const SandboxEnvironment: core.serialization.ObjectSchema<
 
 export declare namespace SandboxEnvironment {
     export interface Raw {
+        build: SandboxEnvironmentBuild.Raw;
         created_at: string;
         created_by_subject: Subject.Raw;
         description: string;

@@ -1,4 +1,4 @@
-import { DAYTONA_SNAPSHOT_NOT_STARTED_REASON } from '@truefoundry/trueforge-core/core';
+import { MicrosandboxGatewayError, SANDBOX_BUILD_NOT_STARTED_REASON } from '@truefoundry/trueforge-core/core';
 import { HTTPException } from 'hono/http-exception';
 import { createLogger } from 'winston';
 import type { ISandboxEnvironmentStore } from '../../../../src/db/sandboxEnvironmentStore';
@@ -10,7 +10,7 @@ jest.mock('../../../../src/sandbox/providerUtils', () => {
   const actual = jest.requireActual<typeof import('../../../../src/sandbox/providerUtils')>(
     '../../../../src/sandbox/providerUtils',
   );
-  return { ...actual, toDaytonaSandboxProvider: jest.fn() };
+  return { ...actual, toSandboxProviderFromRecord: jest.fn() };
 });
 
 const logger = createLogger({ silent: true });
@@ -64,13 +64,13 @@ function makeStores(options?: { pending?: typeof PENDING | null; provider?: type
   };
 }
 
-function mockProvider(methods: Record<string, jest.Mock>): void {
-  jest.mocked(providerUtils.toDaytonaSandboxProvider).mockReturnValue(methods as never);
+function mockProvider(methods: Record<string, jest.Mock | boolean>): void {
+  jest.mocked(providerUtils.toSandboxProviderFromRecord).mockReturnValue({ envSupported: true, ...methods } as never);
 }
 
 describe('progressSandboxEnvironmentVersion', () => {
   beforeEach(() => {
-    jest.mocked(providerUtils.toDaytonaSandboxProvider).mockReset();
+    jest.mocked(providerUtils.toSandboxProviderFromRecord).mockReset();
   });
 
   it('throws 404 when the version is missing', async () => {
@@ -114,7 +114,7 @@ describe('progressSandboxEnvironmentVersion', () => {
     mockProvider({
       getBuildStatus: jest.fn().mockResolvedValue({
         status: 'pending',
-        reason: DAYTONA_SNAPSHOT_NOT_STARTED_REASON,
+        reason: SANDBOX_BUILD_NOT_STARTED_REASON,
         metadata: null,
       }),
       build,
@@ -153,5 +153,168 @@ describe('progressSandboxEnvironmentVersion', () => {
       environment_version_id: 'ver-1',
       status_reason: 'pip blew up',
     });
+  });
+
+  describe('microsandbox provider', () => {
+    const MICROSANDBOX_RECORD = {
+      ...PROVIDER_RECORD,
+      manifest: {
+        type: 'microsandbox' as const,
+        gateway_url: 'https://msb-gateway.example.com',
+        auth: { api_key: 'msb-test' },
+        exec_timeout_ms: 60_000,
+        idle_timeout_minutes: 30,
+        max_duration_minutes: 240,
+      },
+    };
+    const MICROSANDBOX_PENDING = {
+      ...PENDING,
+      manifest: {
+        ...PENDING.manifest,
+        type: 'microsandbox' as const,
+        sandbox_provider: 'microsandbox' as const,
+        gateway_url: MICROSANDBOX_RECORD.manifest.gateway_url,
+      },
+    };
+
+    it('fails a version stamped for another gateway instead of building it at the current one', async () => {
+      const { sandboxEnvironmentStore, sandboxProviderStore, envStore } = makeStores({
+        provider: MICROSANDBOX_RECORD as never,
+        pending: {
+          ...MICROSANDBOX_PENDING,
+          manifest: { ...MICROSANDBOX_PENDING.manifest, gateway_url: 'https://old-gateway.example.com' },
+        } as never,
+      });
+      const build = jest.fn();
+      mockProvider({ getBuildStatus: jest.fn(), build });
+
+      await progressSandboxEnvironmentVersion({
+        sandboxEnvironmentStore,
+        sandboxProviderStore,
+        environment_version_id: 'ver-1',
+        logger,
+      });
+
+      expect(build).not.toHaveBeenCalled();
+      expect(envStore.markVersionFailed).toHaveBeenCalledWith({
+        environment_version_id: 'ver-1',
+        status_reason: expect.stringContaining('different sandbox provider'),
+      });
+    });
+
+    it('builds when not started, then marks ready', async () => {
+      const { sandboxEnvironmentStore, sandboxProviderStore, envStore } = makeStores({
+        provider: MICROSANDBOX_RECORD as never,
+        pending: MICROSANDBOX_PENDING as never,
+      });
+      const build = jest.fn().mockResolvedValue({ status: 'ready', reason: null, metadata: null });
+      mockProvider({
+        getBuildStatus: jest.fn().mockResolvedValue({
+          status: 'pending',
+          reason: SANDBOX_BUILD_NOT_STARTED_REASON,
+          metadata: null,
+        }),
+        build,
+      });
+
+      await progressSandboxEnvironmentVersion({
+        sandboxEnvironmentStore,
+        sandboxProviderStore,
+        environment_version_id: 'ver-1',
+        logger,
+      });
+
+      expect(providerUtils.toSandboxProviderFromRecord).toHaveBeenCalledWith(
+        expect.objectContaining({ record: MICROSANDBOX_RECORD, tenant_id: 'tenant-1' }),
+      );
+      expect(build).toHaveBeenCalledTimes(1);
+      expect(envStore.markVersionReady).toHaveBeenCalledWith({ environment_version_id: 'ver-1' });
+    });
+
+    it('marks ready without building when the gateway already reports ready', async () => {
+      const { sandboxEnvironmentStore, sandboxProviderStore, envStore } = makeStores({
+        provider: MICROSANDBOX_RECORD as never,
+        pending: MICROSANDBOX_PENDING as never,
+      });
+      const build = jest.fn();
+      mockProvider({
+        getBuildStatus: jest.fn().mockResolvedValue({ status: 'ready', reason: null, metadata: null }),
+        build,
+      });
+
+      await progressSandboxEnvironmentVersion({
+        sandboxEnvironmentStore,
+        sandboxProviderStore,
+        environment_version_id: 'ver-1',
+        logger,
+      });
+
+      expect(build).not.toHaveBeenCalled();
+      expect(envStore.markVersionReady).toHaveBeenCalled();
+    });
+
+    it('marks the version failed on a gateway 4xx build rejection without the gateway text', async () => {
+      const { sandboxEnvironmentStore, sandboxProviderStore, envStore } = makeStores({
+        provider: MICROSANDBOX_RECORD as never,
+        pending: MICROSANDBOX_PENDING as never,
+      });
+      mockProvider({
+        getBuildStatus: jest
+          .fn()
+          .mockRejectedValue(
+            new MicrosandboxGatewayError(422, 'invalid_build', { message: 'bad script', cause: undefined }),
+          ),
+        build: jest.fn(),
+      });
+
+      await progressSandboxEnvironmentVersion({
+        sandboxEnvironmentStore,
+        sandboxProviderStore,
+        environment_version_id: 'ver-1',
+        logger,
+      });
+
+      expect(envStore.markVersionFailed).toHaveBeenCalledWith({
+        environment_version_id: 'ver-1',
+        status_reason: 'Sandbox gateway rejected the request (invalid_build)',
+      });
+    });
+
+    it('rethrows retryable gateway errors (429)', async () => {
+      const { sandboxEnvironmentStore, sandboxProviderStore, envStore } = makeStores({
+        provider: MICROSANDBOX_RECORD as never,
+        pending: MICROSANDBOX_PENDING as never,
+      });
+      mockProvider({
+        getBuildStatus: jest
+          .fn()
+          .mockRejectedValue(new MicrosandboxGatewayError(429, 'busy', { message: undefined, cause: undefined })),
+        build: jest.fn(),
+      });
+
+      await expect(
+        progressSandboxEnvironmentVersion({
+          sandboxEnvironmentStore,
+          sandboxProviderStore,
+          environment_version_id: 'ver-1',
+          logger,
+        }),
+      ).rejects.toBeInstanceOf(MicrosandboxGatewayError);
+      expect(envStore.markVersionFailed).not.toHaveBeenCalled();
+    });
+  });
+
+  it('rejects a provider that is not environment-capable', async () => {
+    const { sandboxEnvironmentStore, sandboxProviderStore } = makeStores();
+    mockProvider({ envSupported: false });
+
+    await expect(
+      progressSandboxEnvironmentVersion({
+        sandboxEnvironmentStore,
+        sandboxProviderStore,
+        environment_version_id: 'ver-1',
+        logger,
+      }),
+    ).rejects.toThrow('requires an environment-capable sandbox provider');
   });
 });

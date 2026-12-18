@@ -1,4 +1,5 @@
 import type { Kysely, Selectable, Transaction } from 'kysely';
+import type { StoredSandboxProviderLastSwitch } from '../../../schemas/sandboxProvider';
 import {
   type ISandboxProviderStore,
   type SandboxProviderRecord,
@@ -11,6 +12,7 @@ function toRecord(row: Selectable<SandboxProviderTable>): SandboxProviderRecord 
   return {
     tenant_id: row.tenant_id,
     manifest: row.manifest,
+    ...(row.last_switch === null ? {} : { last_switch: row.last_switch }),
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),
   };
@@ -71,5 +73,17 @@ export class PostgresSandboxProviderStore implements ISandboxProviderStore<Trans
       .returningAll()
       .executeTakeFirstOrThrow();
     return toRecord(row);
+  }
+
+  async setLastSwitch(
+    input: { tenant_id: string; last_switch: StoredSandboxProviderLastSwitch },
+    transaction?: Transaction<Database>,
+  ): Promise<void> {
+    const db = transaction ?? this.#db;
+    await db
+      .updateTable('sandbox_provider')
+      .set({ last_switch: json(input.last_switch) })
+      .where('tenant_id', '=', input.tenant_id)
+      .execute();
   }
 }

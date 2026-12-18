@@ -9,6 +9,7 @@ import {
   CreateSandboxEnvironmentRequestSchema,
   DeleteSandboxEnvironmentResponseSchema,
   GetSandboxEnvironmentResponseSchema,
+  ListSandboxEnvironmentAgentsResponseSchema,
   ListSandboxEnvironmentsResponseSchema,
   PatchSandboxEnvironmentRequestSchema,
   UpdateSandboxEnvironmentRequestSchema,
@@ -95,6 +96,32 @@ export const getSandboxEnvironmentRoute = createRoute({
     200: {
       content: { 'application/json': { schema: GetSandboxEnvironmentResponseSchema } },
       description: 'The sandbox environment.',
+    },
+    401: {
+      content: { 'application/json': { schema: RequestErrorResponseSchema } },
+      description: 'Unauthenticated.',
+    },
+    404: {
+      content: { 'application/json': { schema: RequestErrorResponseSchema } },
+      description: 'Sandbox environment not found.',
+    },
+  },
+});
+
+export const listSandboxEnvironmentAgentsRoute = createRoute({
+  method: 'get',
+  path: '/{name}/agents',
+  tags: [OpenApiTag.SANDBOXES],
+  summary: 'List agents using a sandbox environment',
+  'x-fern-sdk-group-name': ['sandboxEnvironments'],
+  'x-fern-sdk-method-name': 'list_agents',
+  request: {
+    params: SandboxEnvironmentNameParamsSchema,
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: ListSandboxEnvironmentAgentsResponseSchema } },
+      description: 'Agents that reference the environment.',
     },
     401: {
       content: { 'application/json': { schema: RequestErrorResponseSchema } },
@@ -257,6 +284,49 @@ export const patchSandboxEnvironmentRoute = createRoute({
     422: {
       content: { 'application/json': { schema: RequestErrorResponseSchema } },
       description: 'Sandbox provider is missing or does not support environments.',
+    },
+  },
+});
+
+export const rebuildSandboxEnvironmentRoute = createRoute({
+  method: 'post',
+  path: '/{name}/rebuild',
+  tags: [OpenApiTag.SANDBOXES],
+  summary: 'Rebuild a failed sandbox environment',
+  description: 'Starts a new build of a failed environment with its current manifest. Other statuses are rejected.',
+  'x-fern-sdk-group-name': ['sandboxEnvironments'],
+  'x-fern-sdk-method-name': 'rebuild',
+  request: {
+    params: SandboxEnvironmentNameParamsSchema,
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: GetSandboxEnvironmentResponseSchema } },
+      description: 'The environment with a new pending build.',
+    },
+    401: {
+      content: { 'application/json': { schema: RequestErrorResponseSchema } },
+      description: 'Unauthenticated.',
+    },
+    403: {
+      content: { 'application/json': { schema: RequestErrorResponseSchema } },
+      description: 'User does not have permission to edit Sandbox environment',
+    },
+    404: {
+      content: { 'application/json': { schema: RequestErrorResponseSchema } },
+      description: 'Sandbox environment not found.',
+    },
+    409: {
+      content: { 'application/json': { schema: RequestErrorResponseSchema } },
+      description: 'The environment is not failed, or was updated concurrently.',
+    },
+    422: {
+      content: { 'application/json': { schema: RequestErrorResponseSchema } },
+      description: 'Sandbox provider is missing, credentials are invalid, or rejected the secret.',
+    },
+    502: {
+      content: { 'application/json': { schema: RequestErrorResponseSchema } },
+      description: 'Sandbox provider secret synchronization failed.',
     },
   },
 });

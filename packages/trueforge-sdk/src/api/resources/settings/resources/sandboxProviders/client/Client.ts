@@ -111,7 +111,7 @@ export class SandboxProvidersClient {
     /**
      * Upserts the single sandbox provider for this tenant: creates it or replaces its entire configuration. `auth.api_key`: real value sets/rotates; redacted keeps existing (400 if none).
      *
-     * @param {TrueForge.settings.UpdateSandboxProviderRequest} request
+     * @param {TrueForge.UpdateSandboxProviderRequest} request
      * @param {SandboxProvidersClient.RequestOptions} requestOptions - Request-specific configuration.
      *
      * @throws {@link TrueForge.BadRequestError}
@@ -134,14 +134,14 @@ export class SandboxProvidersClient {
      *     })
      */
     public createOrUpdate(
-        request: TrueForge.settings.UpdateSandboxProviderRequest,
+        request: TrueForge.UpdateSandboxProviderRequest,
         requestOptions?: SandboxProvidersClient.RequestOptions,
     ): core.HttpResponsePromise<TrueForge.GetSandboxProviderResponse> {
         return core.HttpResponsePromise.fromPromise(this.__createOrUpdate(request, requestOptions));
     }
 
     private async __createOrUpdate(
-        request: TrueForge.settings.UpdateSandboxProviderRequest,
+        request: TrueForge.UpdateSandboxProviderRequest,
         requestOptions?: SandboxProvidersClient.RequestOptions,
     ): Promise<core.WithRawResponse<TrueForge.GetSandboxProviderResponse>> {
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
@@ -162,7 +162,7 @@ export class SandboxProvidersClient {
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
             body: mergeAdditionalBodyParameters(
-                serializers.settings.UpdateSandboxProviderRequest.jsonOrThrow(request, {
+                serializers.UpdateSandboxProviderRequest.jsonOrThrow(request, {
                     unrecognizedObjectKeys: "passthrough",
                     allowUnrecognizedUnionMembers: true,
                     allowUnrecognizedEnumValues: true,
@@ -227,6 +227,116 @@ export class SandboxProvidersClient {
             _response.rawResponse,
             "PUT",
             "/api/v1/settings/sandbox-providers",
+        );
+    }
+
+    /**
+     * Checks reachability and the API key without saving. A redacted `auth.api_key` tests with the stored key. The outcome is in the response body, not the status code.
+     *
+     * @param {TrueForge.UpdateSandboxProviderRequest} request
+     * @param {SandboxProvidersClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link TrueForge.BadRequestError}
+     * @throws {@link errors.TrueForgeError}
+     * @throws {@link errors.TrueForgeTimeoutError}
+     *
+     * @example
+     *     await client.settings.sandboxProviders.test({
+     *         manifest: {
+     *             auth: {
+     *                 apiKey: "api_key"
+     *             },
+     *             autoArchiveIntervalInMinutes: 1,
+     *             autoDeleteIntervalInMinutes: 1,
+     *             autoStopIntervalInMinutes: 1,
+     *             execTimeoutMs: 1,
+     *             type: "daytona"
+     *         }
+     *     })
+     */
+    public test(
+        request: TrueForge.UpdateSandboxProviderRequest,
+        requestOptions?: SandboxProvidersClient.RequestOptions,
+    ): core.HttpResponsePromise<TrueForge.TestSandboxProviderResponse> {
+        return core.HttpResponsePromise.fromPromise(this.__test(request, requestOptions));
+    }
+
+    private async __test(
+        request: TrueForge.UpdateSandboxProviderRequest,
+        requestOptions?: SandboxProvidersClient.RequestOptions,
+    ): Promise<core.WithRawResponse<TrueForge.TestSandboxProviderResponse>> {
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            requestOptions?.headers,
+        );
+        const _response = await (this._options.fetcher ?? core.fetcher)({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)),
+                "api/v1/settings/sandbox-providers/test",
+            ),
+            method: "POST",
+            headers: _headers,
+            contentType: "application/json",
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            requestType: "json",
+            body: mergeAdditionalBodyParameters(
+                serializers.UpdateSandboxProviderRequest.jsonOrThrow(request, {
+                    unrecognizedObjectKeys: "passthrough",
+                    allowUnrecognizedUnionMembers: true,
+                    allowUnrecognizedEnumValues: true,
+                    omitUndefined: true,
+                }),
+                requestOptions?.additionalBodyParameters,
+            ),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return {
+                data: serializers.TestSandboxProviderResponse.parseOrThrow(_response.body, {
+                    unrecognizedObjectKeys: "passthrough",
+                    allowUnrecognizedUnionMembers: true,
+                    allowUnrecognizedEnumValues: true,
+                    skipValidation: true,
+                    breadcrumbsPrefix: ["response"],
+                }),
+                rawResponse: _response.rawResponse,
+            };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 400:
+                    throw new TrueForge.BadRequestError(
+                        serializers.RequestErrorResponse.parseOrThrow(_response.error.body, {
+                            unrecognizedObjectKeys: "passthrough",
+                            allowUnrecognizedUnionMembers: true,
+                            allowUnrecognizedEnumValues: true,
+                            skipValidation: true,
+                            breadcrumbsPrefix: ["response"],
+                        }),
+                        _response.rawResponse,
+                    );
+                default:
+                    throw new errors.TrueForgeError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(
+            _response.error,
+            _response.rawResponse,
+            "POST",
+            "/api/v1/settings/sandbox-providers/test",
         );
     }
 }

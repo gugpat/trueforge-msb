@@ -6,6 +6,7 @@ from ...core.client_wrapper import AsyncClientWrapper, SyncClientWrapper
 from ...core.request_options import RequestOptions
 from ...types.get_sandbox_provider_response import GetSandboxProviderResponse
 from ...types.sandbox_provider_manifest import SandboxProviderManifest
+from ...types.test_sandbox_provider_response import TestSandboxProviderResponse
 from .raw_client import AsyncRawSandboxProvidersClient, RawSandboxProvidersClient
 
 # this is used as the default value for optional parameters
@@ -75,8 +76,8 @@ class SandboxProvidersClient:
         Examples
         --------
         from trueforge_sdk import (
+            DaytonaSandboxProvider,
             DaytonaSandboxProviderAuth,
-            SandboxProviderManifest,
             TrueForge,
         )
 
@@ -85,7 +86,7 @@ class SandboxProvidersClient:
             base_url="https://yourhost.com/path/to/api",
         )
         client.settings.sandbox_providers.create_or_update(
-            manifest=SandboxProviderManifest(
+            manifest=DaytonaSandboxProvider(
                 auth=DaytonaSandboxProviderAuth(
                     api_key="api_key",
                 ),
@@ -97,6 +98,51 @@ class SandboxProvidersClient:
         )
         """
         _response = self._raw_client.create_or_update(manifest=manifest, request_options=request_options)
+        return _response.data
+
+    def test(
+        self, *, manifest: SandboxProviderManifest, request_options: typing.Optional[RequestOptions] = None
+    ) -> TestSandboxProviderResponse:
+        """
+        Checks reachability and the API key without saving. A redacted `auth.api_key` tests with the stored key. The outcome is in the response body, not the status code.
+
+        Parameters
+        ----------
+        manifest : SandboxProviderManifest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        TestSandboxProviderResponse
+            The test outcome.
+
+        Examples
+        --------
+        from trueforge_sdk import (
+            DaytonaSandboxProvider,
+            DaytonaSandboxProviderAuth,
+            TrueForge,
+        )
+
+        client = TrueForge(
+            token="YOUR_TOKEN",
+            base_url="https://yourhost.com/path/to/api",
+        )
+        client.settings.sandbox_providers.test(
+            manifest=DaytonaSandboxProvider(
+                auth=DaytonaSandboxProviderAuth(
+                    api_key="api_key",
+                ),
+                auto_archive_interval_in_minutes=1,
+                auto_delete_interval_in_minutes=1,
+                auto_stop_interval_in_minutes=1,
+                exec_timeout_ms=1,
+            ),
+        )
+        """
+        _response = self._raw_client.test(manifest=manifest, request_options=request_options)
         return _response.data
 
 
@@ -174,8 +220,8 @@ class AsyncSandboxProvidersClient:
 
         from trueforge_sdk import (
             AsyncTrueForge,
+            DaytonaSandboxProvider,
             DaytonaSandboxProviderAuth,
-            SandboxProviderManifest,
         )
 
         client = AsyncTrueForge(
@@ -186,7 +232,7 @@ class AsyncSandboxProvidersClient:
 
         async def main() -> None:
             await client.settings.sandbox_providers.create_or_update(
-                manifest=SandboxProviderManifest(
+                manifest=DaytonaSandboxProvider(
                     auth=DaytonaSandboxProviderAuth(
                         api_key="api_key",
                     ),
@@ -201,4 +247,57 @@ class AsyncSandboxProvidersClient:
         asyncio.run(main())
         """
         _response = await self._raw_client.create_or_update(manifest=manifest, request_options=request_options)
+        return _response.data
+
+    async def test(
+        self, *, manifest: SandboxProviderManifest, request_options: typing.Optional[RequestOptions] = None
+    ) -> TestSandboxProviderResponse:
+        """
+        Checks reachability and the API key without saving. A redacted `auth.api_key` tests with the stored key. The outcome is in the response body, not the status code.
+
+        Parameters
+        ----------
+        manifest : SandboxProviderManifest
+
+        request_options : typing.Optional[RequestOptions]
+            Request-specific configuration.
+
+        Returns
+        -------
+        TestSandboxProviderResponse
+            The test outcome.
+
+        Examples
+        --------
+        import asyncio
+
+        from trueforge_sdk import (
+            AsyncTrueForge,
+            DaytonaSandboxProvider,
+            DaytonaSandboxProviderAuth,
+        )
+
+        client = AsyncTrueForge(
+            token="YOUR_TOKEN",
+            base_url="https://yourhost.com/path/to/api",
+        )
+
+
+        async def main() -> None:
+            await client.settings.sandbox_providers.test(
+                manifest=DaytonaSandboxProvider(
+                    auth=DaytonaSandboxProviderAuth(
+                        api_key="api_key",
+                    ),
+                    auto_archive_interval_in_minutes=1,
+                    auto_delete_interval_in_minutes=1,
+                    auto_stop_interval_in_minutes=1,
+                    exec_timeout_ms=1,
+                ),
+            )
+
+
+        asyncio.run(main())
+        """
+        _response = await self._raw_client.test(manifest=manifest, request_options=request_options)
         return _response.data

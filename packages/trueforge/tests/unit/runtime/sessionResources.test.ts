@@ -960,6 +960,37 @@ describe('validateAgentSpec', () => {
     } satisfies Partial<HTTPException>);
   });
 
+  it('rejects sandbox.enabled without environment_name for a microsandbox provider', async () => {
+    const stores = await setup();
+    await stores.sandboxProviderStore.upsertSandboxProvider({
+      tenant_id: 'default',
+      manifest: {
+        type: 'microsandbox',
+        gateway_url: 'https://msb-gateway.example.com',
+        auth: { api_key: 'msb-test' },
+        exec_timeout_ms: 60_000,
+        idle_timeout_minutes: 30,
+        max_duration_minutes: 240,
+      },
+    });
+
+    await expect(
+      validateAgentSpec({
+        spec: AgentSpecSchema.parse({
+          model: { type: 'fixed', name: 'test-provider/test-model' },
+          instructions: 'test',
+          config: { sandbox: { enabled: true } },
+        }),
+        tenant_id: 'default',
+        created_by_subject_id: 'test-subject',
+        ...stores,
+      }),
+    ).rejects.toMatchObject({
+      status: 422,
+      message: 'sandbox.environment_name is required when sandbox is enabled',
+    } satisfies Partial<HTTPException>);
+  });
+
   it('allows an agent to use a sandbox environment created by another tenant subject', async () => {
     const stores = await setup();
     await stores.sandboxProviderStore.upsertSandboxProvider({

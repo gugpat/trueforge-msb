@@ -34,14 +34,17 @@ import type { TurnMetadata } from '../db/turnMetadata';
 import type { IWebSearchProviderStore } from '../db/webSearchProviderStore';
 import { hasConfiguredMemoryProvider } from '../memory/providers';
 import { sandboxEnvironmentsEnabled } from '../sandbox/environment/support';
+import { isBuiltElsewhere } from '../sandbox/environment/version';
 import { LocalSandboxProvider } from '../sandbox/local/provider/LocalSandboxProvider';
 import { getCachedLocalSandboxSupport, isLocalSandboxFallbackEnabled } from '../sandbox/localRuntime';
 import {
+  isEnvCapableProviderType,
   toSandboxEnvironment,
   toSandboxProviderFromRecord,
   type ResolvedSandboxProvider,
 } from '../sandbox/providerUtils';
 import type { ReasoningEffort } from '../schemas/modelProvider';
+import type { SandboxEnvironmentIdentity } from '../schemas/sandboxEnvironment';
 import { hasConfiguredWebSearchProvider } from '../websearch/providers';
 import { validateAutoCandidateModels } from './autoModelRouting';
 import type { ResolveModelRouting } from './modelRouting';
@@ -188,7 +191,49 @@ export async function resolveSandboxProvider({
   });
 }
 
-function toReadySandboxEnvironment(loaded: SandboxEnvironmentWithVersion): DaytonaSandboxEnvironment {
+/**
+ * After a provider switch (or a microsandbox gateway move) the active version stays the last one
+ * built elsewhere until the new build is ready; its ref means nothing to the new provider. Report
+ * the rebuild (or its failure) instead of handing the old ref over.
+ */
+async function assertBuiltForProvider({
+  loaded,
+  identity,
+  tenant_id,
+  sandboxEnvironmentStore,
+}: {
+  loaded: SandboxEnvironmentWithVersion;
+  identity: SandboxEnvironmentIdentity;
+  tenant_id: string;
+  sandboxEnvironmentStore: ISandboxEnvironmentStore;
+}): Promise<void> {
+  if (!isBuiltElsewhere({ manifest: loaded.version.manifest, identity })) {
+    return;
+  }
+  const name = loaded.environment.name;
+  const latest = await sandboxEnvironmentStore.getEnvironment({ tenant_id, name });
+  if (latest?.version.status === 'failed' && !isBuiltElsewhere({ manifest: latest.version.manifest, identity })) {
+    throw new HTTPException(422, {
+      message: `Sandbox environment "${name}" build failed (${latest.version.status_reason ?? 'unknown error'})`,
+    });
+  }
+  throw new HTTPException(422, {
+    message: `Sandbox environment "${name}" is being rebuilt for the new sandbox provider — retry shortly`,
+  });
+}
+
+async function toReadySandboxEnvironment({
+  loaded,
+  identity,
+  tenant_id,
+  sandboxEnvironmentStore,
+}: {
+  loaded: SandboxEnvironmentWithVersion;
+  identity: SandboxEnvironmentIdentity;
+  tenant_id: string;
+  sandboxEnvironmentStore: ISandboxEnvironmentStore;
+}): Promise<DaytonaSandboxEnvironment> {
+  await assertBuiltForProvider({ loaded, identity, tenant_id, sandboxEnvironmentStore });
   const name = loaded.environment.name;
   if (loaded.version.status !== 'ready') {
     throw new HTTPException(422, {
@@ -206,17 +251,20 @@ function toReadySandboxEnvironment(loaded: SandboxEnvironmentWithVersion): Dayto
 }
 
 /**
- * Load a ready sandbox environment for create. Throws 422 when a named environment is missing
- * or not ready. With no name, falls back to the tenant default and returns undefined when the
+ * Load a ready sandbox environment for create. Throws 422 when a named environment is missing,
+ * not ready, or not yet rebuilt for the configured provider (`identity`, from the runtime
+ * provider). With no name, falls back to the tenant default and returns undefined when the
  * tenant has none or it is disabled.
  */
 export async function resolveSandboxEnvironment({
   tenant_id,
   name,
+  identity,
   sandboxEnvironmentStore,
 }: {
   tenant_id: string;
   name: string | undefined;
+  identity: SandboxEnvironmentIdentity;
   sandboxEnvironmentStore: ISandboxEnvironmentStore;
 }): Promise<DaytonaSandboxEnvironment | undefined> {
   if (name === undefined) {
@@ -224,7 +272,7 @@ export async function resolveSandboxEnvironment({
     if (fallback?.environment.enabled !== true) {
       return undefined;
     }
-    return toReadySandboxEnvironment(fallback);
+    return toReadySandboxEnvironment({ loaded: fallback, identity, tenant_id, sandboxEnvironmentStore });
   }
   const loaded = await sandboxEnvironmentStore.getActiveEnvironment({
     tenant_id,
@@ -235,7 +283,7 @@ export async function resolveSandboxEnvironment({
       message: `Unknown sandbox environment "${name}" — not configured`,
     });
   }
-  return toReadySandboxEnvironment(loaded);
+  return toReadySandboxEnvironment({ loaded, identity, tenant_id, sandboxEnvironmentStore });
 }
 
 /**
@@ -405,9 +453,9 @@ export async function validateAgentSpec({
   }
 
   const environmentName = spec.config.sandbox.environment_name;
-  // Daytona is the only env-capable provider; local fallback and TFY on-prem skip this.
+  // Local fallback and TFY on-prem are not env-capable and skip this.
   const environmentsRequired =
-    wantsSandbox && sandboxEnvironmentsEnabled() && sandboxProvider?.manifest.type === 'daytona';
+    wantsSandbox && sandboxEnvironmentsEnabled() && isEnvCapableProviderType(sandboxProvider?.manifest.type);
   if (environmentsRequired && environmentName === undefined) {
     throw new HTTPException(422, {
       message: 'sandbox.environment_name is required when sandbox is enabled',

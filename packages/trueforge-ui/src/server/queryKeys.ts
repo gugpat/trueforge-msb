@@ -106,6 +106,7 @@ export const queryKeys = {
     list: (params: ListSandboxEnvironmentsParams) => key('environments', 'list', params),
     allPages: (params: ListSandboxEnvironmentsParams) => key('environments', 'all-pages', params),
     detail: (name: string) => key('environments', 'detail', name),
+    agents: (name: string) => key('environments', 'agents', name),
   },
   artifacts: {
     /** Prefix of every `list` key, so a mutation can refresh the Artifacts page without touching file listings. */

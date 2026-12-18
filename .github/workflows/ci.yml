@@ -52,6 +52,12 @@ jobs:
               - 'pnpm-workspace.yaml'
               - 'tsconfig.base.json'
               - '.github/workflows/ci.yml'
+            msb-gateway:
+              - 'packages/msb-gateway/**'
+              - 'package.json'
+              - 'pnpm-workspace.yaml'
+              - 'tsconfig.base.json'
+              - '.github/workflows/ci.yml'
             trueforge:
               - 'packages/trueforge/**'
               - 'package.json'
@@ -115,6 +121,7 @@ jobs:
         env:
           TRUEFORGE_CORE: ${{ steps.filter.outputs['trueforge-core'] }}
           TRUEFORGE: ${{ steps.filter.outputs.trueforge }}
+          MSB_GATEWAY: ${{ steps.filter.outputs['msb-gateway'] }}
           FRONTEND: ${{ steps.filter.outputs.frontend }}
           TRUEFORGE_UI: ${{ steps.filter.outputs['trueforge-ui'] }}
           ASSISTANT_UI_RUNTIME: ${{ steps.filter.outputs['assistant-ui-runtime'] }}
@@ -123,6 +130,7 @@ jobs:
           const changedPackages = [];
           if (process.env.TRUEFORGE_CORE === 'true') changedPackages.push('trueforge-core');
           if (process.env.TRUEFORGE === 'true') changedPackages.push('trueforge');
+          if (process.env.MSB_GATEWAY === 'true') changedPackages.push('msb-gateway');
           if (process.env.FRONTEND === 'true') changedPackages.push('frontend');
           if (process.env.TRUEFORGE_UI === 'true') changedPackages.push('trueforge-ui');
           if (process.env.ASSISTANT_UI_RUNTIME === 'true') changedPackages.push('assistant-ui-runtime');

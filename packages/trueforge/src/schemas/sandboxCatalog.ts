@@ -3,14 +3,21 @@
  * configured provider manifests in sandboxProvider.ts.
  */
 import { z } from '@hono/zod-openapi';
-import { DaytonaSandboxProviderSchema } from './sandboxProvider';
+import { DaytonaSandboxProviderSchema, MicrosandboxSandboxProviderSchema } from './sandboxProvider';
 
-/**
- * Catalog wire type. Single variant today (avoids one-member `oneOf` in OpenAPI).
- * Widen to a discriminated union when a second provider ships.
- */
-export const CatalogSandboxProviderSchema = DaytonaSandboxProviderSchema.omit({ auth: true })
-  .strict()
+/** Catalog presets carry no credentials. */
+const CatalogDaytonaSandboxProviderSchema = DaytonaSandboxProviderSchema.omit({ auth: true }).openapi(
+  'CatalogDaytonaSandboxProvider',
+);
+
+/** Microsandbox presets also omit the deployment-specific gateway URL. */
+const CatalogMicrosandboxSandboxProviderSchema = MicrosandboxSandboxProviderSchema.omit({
+  auth: true,
+  gateway_url: true,
+}).openapi('CatalogMicrosandboxSandboxProvider');
+
+export const CatalogSandboxProviderSchema = z
+  .discriminatedUnion('type', [CatalogDaytonaSandboxProviderSchema, CatalogMicrosandboxSandboxProviderSchema])
   .openapi('CatalogSandboxProvider');
 
 export const SandboxCatalogFileSchema = z

@@ -11,6 +11,7 @@ describe("SandboxProvidersClient", () => {
 
         const rawResponseBody = {
             data: {
+                last_switch: { failed: [{ environment_name: "environment_name", reason: "reason" }], rebased: 1 },
                 manifest: {
                     auth: { api_key: "api_key" },
                     auto_archive_interval_in_minutes: 1,
@@ -33,6 +34,15 @@ describe("SandboxProvidersClient", () => {
         const response = await client.settings.sandboxProviders.get();
         expect(response).toEqual({
             data: {
+                lastSwitch: {
+                    failed: [
+                        {
+                            environmentName: "environment_name",
+                            reason: "reason",
+                        },
+                    ],
+                    rebased: 1,
+                },
                 manifest: {
                     auth: {
                         apiKey: "api_key",
@@ -81,6 +91,7 @@ describe("SandboxProvidersClient", () => {
         };
         const rawResponseBody = {
             data: {
+                last_switch: { failed: [{ environment_name: "environment_name", reason: "reason" }], rebased: 1 },
                 manifest: {
                     auth: { api_key: "api_key" },
                     auto_archive_interval_in_minutes: 1,
@@ -115,6 +126,15 @@ describe("SandboxProvidersClient", () => {
         });
         expect(response).toEqual({
             data: {
+                lastSwitch: {
+                    failed: [
+                        {
+                            environmentName: "environment_name",
+                            reason: "reason",
+                        },
+                    ],
+                    rebased: 1,
+                },
                 manifest: {
                     auth: {
                         apiKey: "api_key",
@@ -207,5 +227,90 @@ describe("SandboxProvidersClient", () => {
                 },
             });
         }).rejects.toThrow(TrueForgeTypes.UnprocessableEntityError);
+    });
+
+    test("test (1)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+        const rawRequestBody = {
+            manifest: {
+                auth: { api_key: "api_key" },
+                auto_archive_interval_in_minutes: 1,
+                auto_delete_interval_in_minutes: 1,
+                auto_stop_interval_in_minutes: 1,
+                exec_timeout_ms: 1,
+                type: "daytona",
+            },
+        };
+        const rawResponseBody = { data: { auth_ok: true, error_code: "unreachable", reachable: true } };
+
+        server
+            .mockEndpoint()
+            .post("/api/v1/settings/sandbox-providers/test")
+            .jsonBody(rawRequestBody)
+            .respondWith()
+            .statusCode(200)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        const response = await client.settings.sandboxProviders.test({
+            manifest: {
+                auth: {
+                    apiKey: "api_key",
+                },
+                autoArchiveIntervalInMinutes: 1,
+                autoDeleteIntervalInMinutes: 1,
+                autoStopIntervalInMinutes: 1,
+                execTimeoutMs: 1,
+                type: "daytona",
+            },
+        });
+        expect(response).toEqual({
+            data: {
+                authOk: true,
+                errorCode: "unreachable",
+                reachable: true,
+            },
+        });
+    });
+
+    test("test (2)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new TrueForge({ maxRetries: 0, token: "test", baseUrl: server.baseUrl });
+        const rawRequestBody = {
+            manifest: {
+                auth: { api_key: "x" },
+                auto_archive_interval_in_minutes: 1,
+                auto_delete_interval_in_minutes: 1,
+                auto_stop_interval_in_minutes: 1,
+                exec_timeout_ms: 1,
+                type: "daytona",
+            },
+        };
+        const rawResponseBody = { error: { message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/api/v1/settings/sandbox-providers/test")
+            .jsonBody(rawRequestBody)
+            .respondWith()
+            .statusCode(400)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.settings.sandboxProviders.test({
+                manifest: {
+                    auth: {
+                        apiKey: "x",
+                    },
+                    autoArchiveIntervalInMinutes: 1,
+                    autoDeleteIntervalInMinutes: 1,
+                    autoStopIntervalInMinutes: 1,
+                    execTimeoutMs: 1,
+                    type: "daytona",
+                },
+            });
+        }).rejects.toThrow(TrueForgeTypes.BadRequestError);
     });
 });

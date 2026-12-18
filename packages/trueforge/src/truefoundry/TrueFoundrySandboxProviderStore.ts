@@ -3,6 +3,7 @@ import type {
   SandboxProviderRecord,
   UpsertSandboxProviderInput,
 } from '../db/sandboxProviderStore';
+import type { StoredSandboxProviderLastSwitch } from '../schemas/sandboxProvider';
 import { trueFoundryManaged } from './errors';
 import {
   resolveTrueFoundrySandboxProviderConfig,
@@ -78,6 +79,15 @@ export class TrueFoundrySandboxProviderStore<TTransaction = never> implements IS
   }
 
   upsertSandboxProvider(input: UpsertSandboxProviderInput, transaction?: TTransaction): Promise<SandboxProviderRecord> {
+    void input;
+    void transaction;
+    return trueFoundryManaged();
+  }
+
+  setLastSwitch(
+    input: { tenant_id: string; last_switch: StoredSandboxProviderLastSwitch },
+    transaction?: TTransaction,
+  ): Promise<void> {
     void input;
     void transaction;
     return trueFoundryManaged();

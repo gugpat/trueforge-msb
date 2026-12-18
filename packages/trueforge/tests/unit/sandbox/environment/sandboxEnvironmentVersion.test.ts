@@ -1,6 +1,7 @@
 import { isTrueFoundryModeEnabled } from '../../../../src/config';
 import {
   buildNextVersion,
+  isBuiltElsewhere,
   reservedSandboxEnvironmentStoredManifest,
   resolveSandboxEnvironmentIdentity,
 } from '../../../../src/sandbox/environment/version';
@@ -25,15 +26,47 @@ describe('resolveSandboxEnvironmentIdentity', () => {
   });
 
   it('uses the provider type as type outside TrueFoundry mode', () => {
-    expect(resolveSandboxEnvironmentIdentity('daytona')).toEqual({ type: 'daytona', sandbox_provider: 'daytona' });
+    expect(resolveSandboxEnvironmentIdentity({ type: 'daytona' })).toEqual({
+      type: 'daytona',
+      sandbox_provider: 'daytona',
+    });
   });
 
   it('records type truefoundry and keeps the backing provider in TrueFoundry mode', () => {
     jest.mocked(isTrueFoundryModeEnabled).mockReturnValue(true);
-    expect(resolveSandboxEnvironmentIdentity('daytona')).toEqual({
+    expect(resolveSandboxEnvironmentIdentity({ type: 'daytona' })).toEqual({
       type: 'truefoundry',
       sandbox_provider: 'daytona',
     });
+  });
+});
+
+describe('isBuiltElsewhere', () => {
+  const manifest = (gateway_url?: string) => ({
+    name: 'env',
+    resources: { cpu: 1, memory: 1, disk: 3 },
+    type: 'microsandbox' as const,
+    sandbox_provider: 'microsandbox' as const,
+    ...(gateway_url === undefined ? {} : { gateway_url }),
+  });
+  const identity = resolveSandboxEnvironmentIdentity({ type: 'microsandbox', gateway_url: 'https://b.example.com' });
+
+  it('compares the gateway stamp, ignoring a trailing slash and host case', () => {
+    expect(isBuiltElsewhere({ manifest: manifest('https://a.example.com'), identity })).toBe(true);
+    expect(isBuiltElsewhere({ manifest: manifest('https://B.example.com/'), identity })).toBe(false);
+  });
+
+  it('treats an unstamped version as built on the current gateway', () => {
+    expect(isBuiltElsewhere({ manifest: manifest(), identity })).toBe(false);
+  });
+
+  it('treats another provider as elsewhere', () => {
+    expect(
+      isBuiltElsewhere({
+        manifest: { ...manifest(), type: 'daytona', sandbox_provider: 'daytona' },
+        identity,
+      }),
+    ).toBe(true);
   });
 });
 
@@ -50,6 +83,7 @@ describe('buildNextVersion', () => {
         resources: { cpu: 2, memory: 4, disk: 8 },
       },
       identity: { type: 'daytona', sandbox_provider: 'daytona' },
+      force_new_external_ref: false,
     });
 
     expect(next.external_ref).not.toBe('trueforge-old');
@@ -62,9 +96,23 @@ describe('buildNextVersion', () => {
     const next = buildNextVersion({
       manifest: { name: 'custom-env', resources: previous.resources },
       identity: { type: 'truefoundry', sandbox_provider: 'daytona' },
+      force_new_external_ref: false,
     });
 
     expect(next.manifest).toMatchObject({ type: 'truefoundry', sandbox_provider: 'daytona' });
+  });
+
+  it('keeps the ref with force_new_external_ref false and replaces it with true', () => {
+    const base = {
+      existing_version: 1,
+      previous_manifest: previous,
+      previous_external_ref: 'trueforge-old',
+      manifest: { name: 'trueforge-sandbox-env', resources: previous.resources },
+      identity: { type: 'daytona', sandbox_provider: 'daytona' },
+    } as const;
+
+    expect(buildNextVersion({ ...base, force_new_external_ref: false }).external_ref).toBe('trueforge-old');
+    expect(buildNextVersion({ ...base, force_new_external_ref: true }).external_ref).not.toBe('trueforge-old');
   });
 
   it('reuses previous_external_ref when only networking changes', () => {
@@ -78,6 +126,7 @@ describe('buildNextVersion', () => {
         networking: { network_block_all: true },
       },
       identity: { type: 'daytona', sandbox_provider: 'daytona' },
+      force_new_external_ref: false,
     });
 
     expect(next.external_ref).toBe('trueforge-old');
@@ -98,6 +147,7 @@ describe('buildNextVersion', () => {
         image: { type: 'build', build_script: 'pip install pyjokes' },
       },
       identity: { type: 'daytona', sandbox_provider: 'daytona' },
+      force_new_external_ref: false,
     });
 
     expect(next.external_ref).not.toBe('trueforge-old');
@@ -114,6 +164,7 @@ describe('sandbox environment wire schemas', () => {
     is_default: true,
     status: 'ready' as const,
     status_reason: null,
+    build: { provider_type: 'daytona' as const, gateway_url: null, build_ref: 'trueforge-test' },
     manifest: {
       name: 'trueforge-sandbox-env',
       resources: { cpu: 1, memory: 1, disk: 3 },

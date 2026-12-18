@@ -35,6 +35,7 @@ const sampleEnvironments: SandboxEnvironment[] = [
     enabled: true,
     isDefault: false,
     statusReason: null,
+    build: { providerType: 'daytona' as const, gatewayUrl: null, buildRef: 'trueforge-test' },
     manifest: {
       name: 'python-data',
       description: 'Python with httpx',
@@ -359,6 +360,7 @@ describe('EnvironmentsPage', () => {
       enabled: true,
       isDefault: false,
       statusReason: null,
+      build: { providerType: 'daytona' as const, gatewayUrl: null, buildRef: 'trueforge-test' },
       manifest: { name: 'building-env' },
       createdBySubject: { subjectId: 'u1', subjectType: 'user', subjectDisplayName: 'user-1' },
       createdAt: '2026-09-01T10:00:00Z',
@@ -447,6 +449,99 @@ describe('EnvironmentsPage', () => {
       environment_name: 'python-data',
       environment_id: 'e1',
     });
+  });
+
+  it('shows where each environment was built', async () => {
+    const [base] = sampleEnvironments;
+    renderPage({
+      environments: [
+        {
+          ...base!,
+          build: { providerType: 'microsandbox', gatewayUrl: 'https://gw.example.com:4444', buildRef: 'b1' },
+        },
+      ],
+    });
+    expect(await screen.findByText('microsandbox @ gw.example.com:4444')).toBeInTheDocument();
+  });
+
+  it('rebuilds a failed environment and tracks it', async () => {
+    const [base] = sampleEnvironments;
+    const failed: SandboxEnvironment = { ...base!, status: 'failed', statusReason: 'pip failed' };
+    const rebuildEnvironment = vi.fn(async () => ({ ...failed, status: 'pending' as const, statusReason: null }));
+    const track = vi.fn();
+    renderPage({ environments: [failed], environmentOverrides: { rebuildEnvironment }, track });
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for python-data' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rebuild' }));
+
+    await waitFor(() => expect(rebuildEnvironment).toHaveBeenCalledWith({ name: 'python-data' }));
+    expect(track).toHaveBeenCalledWith(AnalyticsEvents.Environment.REBUILT, {
+      environment_name: 'python-data',
+      environment_id: 'e1',
+    });
+  });
+
+  it('starts only one rebuild while the first is still running', async () => {
+    const [base] = sampleEnvironments;
+    const failed: SandboxEnvironment = { ...base!, status: 'failed', statusReason: 'pip failed' };
+    let finish: () => void = () => undefined;
+    const rebuildEnvironment = vi.fn(
+      () =>
+        new Promise<SandboxEnvironment>(resolve => {
+          finish = () => resolve({ ...failed, status: 'pending', statusReason: null });
+        }),
+    );
+    renderPage({ environments: [failed], environmentOverrides: { rebuildEnvironment } });
+
+    for (let click = 0; click < 2; click += 1) {
+      fireEvent.click(await screen.findByRole('button', { name: 'Actions for python-data' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Rebuild' }));
+    }
+
+    expect(rebuildEnvironment).toHaveBeenCalledTimes(1);
+    finish();
+  });
+
+  it('keeps Rebuild unavailable for an environment that did not fail', async () => {
+    const rebuildEnvironment = vi.fn(async () => sampleEnvironments[0]!);
+    renderPage({ environmentOverrides: { rebuildEnvironment } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for python-data' }));
+    expect(screen.getByRole('menuitem', { name: 'Rebuild' })).toBeDisabled();
+  });
+
+  it('hides Rebuild when the host cannot rebuild', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for python-data' }));
+    expect(screen.queryByRole('menuitem', { name: 'Rebuild' })).toBeNull();
+  });
+
+  it('names the agents that use an environment in the delete dialog', async () => {
+    const listEnvironmentAgents = vi.fn(async () => ({ names: ['agent-a', 'agent-b'], hiddenCount: 2 }));
+    renderPage({ environmentOverrides: { listEnvironmentAgents } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for python-data' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText(/Used by: agent-a, agent-b and 2 you cannot see\./)).toBeInTheDocument();
+    expect(listEnvironmentAgents).toHaveBeenCalledWith({ name: 'python-data' });
+  });
+
+  it('shows build, failure reason and using agents in the details drawer', async () => {
+    const [base] = sampleEnvironments;
+    const failed: SandboxEnvironment = {
+      ...base!,
+      status: 'failed',
+      statusReason: 'pip: no matching distribution',
+      build: { providerType: 'microsandbox', gatewayUrl: 'https://gw.example.com:4444', buildRef: 'trueforge-abc' },
+    };
+    renderPage({
+      environments: [failed],
+      environmentOverrides: { listEnvironmentAgents: vi.fn(async () => ({ names: ['agent-a'], hiddenCount: 0 })) },
+    });
+    fireEvent.click(await screen.findByText('python-data'));
+
+    expect(await screen.findByText('pip: no matching distribution')).toBeInTheDocument();
+    expect(screen.getByText(/trueforge-abc on microsandbox @ gw\.example\.com:4444/)).toBeInTheDocument();
+    expect(await screen.findByText('agent-a')).toBeInTheDocument();
   });
 
   it('disables an environment and marks another as the default', async () => {

@@ -23,15 +23,16 @@ Usage: create-trueforge-ct.sh --ctid ID --template VOLID --rootfs STORE [options
   --ref REF          branch/tag/commit (default: main)
   --bundle PATH      git bundle on the node instead of --repo/--ref (contains exactly one ref refs/ship/*, is placed
                      in the CT with pct push and checked out detached)
-  --gateway-ca PATH  ca.crt of the msb-gateway on the node (never ca.key) -> /opt/trueforge/certs/msb-gateway-ca.crt;
-                     starts Compose with deploy/pve/trueforge-msb.compose.override.yml (NODE_EXTRA_CA_CERTS)
+  --gateway-ca PATH  ca.crt of an msb-gateway on the node (never ca.key); repeat once per gateway. All are concatenated
+                     into /opt/trueforge/certs/msb-gateway-ca.crt; starts Compose with
+                     deploy/pve/trueforge-msb.compose.override.yml (NODE_EXTRA_CA_CERTS)
   --yes              actually execute
 EOF
 }
 
 CTID="" HOSTNAME_="trueforge" TEMPLATE="" ROOTFS=""
 DISK=20 CORES=4 MEMORY=4096 BRIDGE="vmbr0" VLAN="" IPCFG="dhcp" GATEWAY="" REPO="https://github.com/truefoundry/trueforge" REF="main" APPLY=0
-BUNDLE="" GATEWAY_CA="" REPO_SET=0
+BUNDLE="" GATEWAY_CAS=() REPO_SET=0 VERIFY_REPO="" CA_PEM=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ctid) CTID="$2"; shift 2 ;;
@@ -48,35 +49,39 @@ while [ $# -gt 0 ]; do
     --repo) REPO="$2"; REPO_SET=1; shift 2 ;;
     --ref) REF="$2"; REPO_SET=1; shift 2 ;;
     --bundle) BUNDLE="$2"; shift 2 ;;
-    --gateway-ca) GATEWAY_CA="$2"; shift 2 ;;
+    --gateway-ca) GATEWAY_CAS+=("$2"); shift 2 ;;
     --yes) APPLY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage; exit 2 ;;
   esac
 done
 [ -n "$CTID" ] && [ -n "$TEMPLATE" ] && [ -n "$ROOTFS" ] || { usage; exit 2; }
+trap 'rm -rf "$VERIFY_REPO" "$CA_PEM"' EXIT
 if [ -n "$BUNDLE" ]; then
   [ "$REPO_SET" = 0 ] || { echo "--bundle excludes --repo/--ref." >&2; exit 2; }
   [ -f "$BUNDLE" ] || { echo "Bundle missing: ${BUNDLE}" >&2; exit 1; }
   command -v git >/dev/null || { echo "git is missing on the node (needed to verify the bundle)." >&2; exit 1; }
   VERIFY_REPO="$(mktemp -d)"
-  trap 'rm -rf "$VERIFY_REPO"' EXIT
   git init -q "$VERIFY_REPO"
   git -C "$VERIFY_REPO" bundle verify "$(realpath "$BUNDLE")" >/dev/null 2>&1 || { echo "Invalid bundle (git bundle verify): ${BUNDLE}" >&2; exit 1; }
   [ "$(git bundle list-heads "$BUNDLE" | awk '$2 ~ /^refs\/ship\//' | wc -l)" = 1 ] \
     || { echo "Bundle must contain exactly one ref refs/ship/*: ${BUNDLE}" >&2; exit 1; }
 fi
-if [ -n "$GATEWAY_CA" ]; then
-  [ -f "$GATEWAY_CA" ] || { echo "Gateway CA missing: ${GATEWAY_CA}" >&2; exit 1; }
-  if grep -q "PRIVATE KEY" "$GATEWAY_CA"; then
-    echo "${GATEWAY_CA} contains a private key; pass only ca.crt, never ca.key." >&2; exit 1
-  fi
-  grep -q "BEGIN CERTIFICATE" "$GATEWAY_CA" || { echo "${GATEWAY_CA} is not a PEM certificate." >&2; exit 1; }
+if [ "${#GATEWAY_CAS[@]}" -gt 0 ]; then
+  CA_PEM="$(mktemp)"
+  for ca in "${GATEWAY_CAS[@]}"; do
+    [ -f "$ca" ] || { echo "Gateway CA missing: ${ca}" >&2; exit 1; }
+    if grep -q "PRIVATE KEY" "$ca"; then
+      echo "${ca} contains a private key; pass only ca.crt, never ca.key." >&2; exit 1
+    fi
+    grep -q "BEGIN CERTIFICATE" "$ca" || { echo "${ca} is not a PEM certificate." >&2; exit 1; }
+    printf '%s\n' "$(cat "$ca")" >> "$CA_PEM" # newline-terminated so concatenated PEM blocks stay separate
+  done
 fi
 if [ -n "$BUNDLE" ]; then SRC_DESC="bundle ${BUNDLE}"; else SRC_DESC="${REPO}@${REF}"; fi
-if [ -n "$GATEWAY_CA" ]; then
+if [ "${#GATEWAY_CAS[@]}" -gt 0 ]; then
   COMPOSE_CMD="docker compose -f docker-compose.yml -f deploy/pve/trueforge-msb.compose.override.yml"
-  CA_DESC="gateway CA ${GATEWAY_CA} -> /opt/trueforge/certs/msb-gateway-ca.crt (0644), NODE_EXTRA_CA_CERTS via Compose override"
+  CA_DESC="gateway CAs (${#GATEWAY_CAS[@]}): ${GATEWAY_CAS[*]} -> /opt/trueforge/certs/msb-gateway-ca.crt (0644), NODE_EXTRA_CA_CERTS via Compose override"
 else
   COMPOSE_CMD="docker compose"
   CA_DESC="no gateway CA"
@@ -137,9 +142,9 @@ pct exec "$CTID" -- bash -euo pipefail -c "
   set_env TRUEFORGE_API_KEY \"\$(openssl rand -hex 32)\"
   set_env POSTGRES_PASSWORD \"\$(openssl rand -hex 24)\"
 "
-if [ -n "$GATEWAY_CA" ]; then
+if [ "${#GATEWAY_CAS[@]}" -gt 0 ]; then
   pct exec "$CTID" -- install -d -m 0755 /opt/trueforge/certs
-  pct push "$CTID" "$GATEWAY_CA" /opt/trueforge/certs/msb-gateway-ca.crt --perms 0644
+  pct push "$CTID" "$CA_PEM" /opt/trueforge/certs/msb-gateway-ca.crt --perms 0644
 fi
 pct exec "$CTID" -- bash -euo pipefail -c "
   cd /opt/trueforge

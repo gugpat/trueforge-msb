@@ -39,7 +39,9 @@ SSH_OPTS='-i ~/.ssh/<key> -o IdentitiesOnly=yes' bash deploy/pve/ship-bundle.sh 
 ssh <user>@<vm-ip> 'sudo bash <dir>/deploy/pve/msb-gateway-ca.sh --out /etc/msb-gateway-ca --cn <dns-name> --ip <vm-ip> --yes'
 ```
 
-Only `ca.crt` leaves the host (`NODE_EXTRA_CA_CERTS` in TrueForge); `ca.key` stays there.
+Only `ca.crt` leaves the host (`NODE_EXTRA_CA_CERTS` in TrueForge); `ca.key` stays there. The CA carries a critical
+name constraint limited to `--cn` and `--ip` (IPv4), so a leaked key of one gateway cannot mint certificates for another
+gateway or any other host.
 
 Then the service. `ship-bundle.sh` puts the bundle at `/tmp/trueforge-msb.bundle`; from it the root-owned checkout
 `/opt/msb-gateway` is created (`msb-gateway` cannot read `/home`):
@@ -196,7 +198,8 @@ ssh root@<node> 'bash /root/create-trueforge-ct.sh --ctid <ID> --template <stora
 ssh root@<node> 'bash /root/create-trueforge-ct.sh --ctid <ID> --template <storage>:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst --rootfs <storage> --bundle /root/trueforge-ct.bundle --gateway-ca /root/msb-gateway-ca.crt --yes'  # after review
 ```
 
-`--bundle` and `--repo/--ref` are mutually exclusive. With `--gateway-ca` the CA is placed in the CT as
+`--bundle` and `--repo/--ref` are mutually exclusive. With several gateways (microsandbox and BoxLite) pass
+`--gateway-ca` once per gateway; the files are concatenated into one PEM. With `--gateway-ca` the CA is placed in the CT as
 `/opt/trueforge/certs/msb-gateway-ca.crt` (0644), and Compose starts with
 `deploy/pve/trueforge-msb.compose.override.yml`: `server` and `controller` mount it read-only at
 `/etc/trueforge/msb-gateway-ca.crt` and set `NODE_EXTRA_CA_CERTS`. `docker-compose.yml` stays unchanged. To update to a

@@ -28,6 +28,12 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$OUT" ] && [ -n "$CN" ] && [ -n "$IP" ] || { usage; exit 2; }
 command -v openssl >/dev/null || { echo "openssl is missing." >&2; exit 1; }
+# The name constraint below is built from an IPv4 mask, so IPv6 is not supported.
+IFS=. read -r o1 o2 o3 o4 extra <<<"$IP"
+for o in "$o1" "$o2" "$o3" "$o4"; do
+  [[ "$o" =~ ^[0-9]{1,3}$ ]] && [ "$((10#$o))" -le 255 ] || { echo "--ip must be an IPv4 address: ${IP}" >&2; exit 2; }
+done
+[ -z "${extra:-}" ] || { echo "--ip must be an IPv4 address: ${IP}" >&2; exit 2; }
 
 FILES="ca.key ca.crt server.key server.crt"
 for f in $FILES; do
@@ -38,7 +44,8 @@ cat <<EOF
 Plan:
   Directory    ${OUT}
   CA           EC P-256, 3650 Tage, CN 'msb-gateway CA', basicConstraints=critical,CA:TRUE,pathlen:0
-  Server       EC P-256, 825 Tage, CN ${CN}, SAN DNS:${CN},IP:${IP}, extendedKeyUsage=serverAuth
+               nameConstraints=critical,permitted;DNS:${CN},permitted;IP:${IP}/255.255.255.255 (CA signs only for this host)
+  Server      EC P-256, 825 Tage, CN ${CN}, SAN DNS:${CN},IP:${IP}, extendedKeyUsage=serverAuth
   Files        ${FILES// /, } (keys with 0600)
 EOF
 [ "$APPLY" = 1 ] || { echo "Plan only. Run with --yes to execute."; exit 0; }
@@ -52,6 +59,7 @@ openssl ecparam -name prime256v1 -genkey -noout -out "$WORK/ca.key"
 openssl req -x509 -new -key "$WORK/ca.key" -sha256 -days 3650 -subj "/CN=msb-gateway CA" \
   -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
   -addext "keyUsage=critical,keyCertSign,cRLSign" \
+  -addext "nameConstraints=critical,permitted;DNS:${CN},permitted;IP:${IP}/255.255.255.255" \
   -out "$WORK/ca.crt"
 
 openssl ecparam -name prime256v1 -genkey -noout -out "$WORK/server.key"

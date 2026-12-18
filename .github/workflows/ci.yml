@@ -203,6 +203,9 @@ jobs:
 
       # After typecheck so trueforge-ui and SDK .d.ts exist for type-aware eslint.
       - name: Lint
+        # Type-aware lint over the whole workspace outgrows Node's default heap on smaller runners.
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm lint:ci
 
       - name: Build

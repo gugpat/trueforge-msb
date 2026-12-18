@@ -21,6 +21,7 @@ Everything else is upstream TrueForge. For general use (models, MCP servers, ski
 - **Network rules per environment.** You can block all outbound traffic, or allow HTTPS to a list of domains. An empty list means no outbound access.
 - **Sandbox settings UI.** Pick the provider, test the connection before saving, and see which agents use an environment. Switching the provider rebuilds all environments on the new one.
 - **Deploy scripts for Proxmox VE** ([`deploy/pve`](deploy/pve)): create the gateway VM, install the gateway as a systemd service, create a TLS CA, and run TrueForge in a container that uses the gateway.
+- **A comparison of the sandbox backends** ([`docs/sandbox-comparison.md`](docs/sandbox-comparison.md)): the local SRT sandbox, microsandbox and BoxLite compared on isolation, features and measured timings.
 
 ## Quick start (local, no VMs)
 
